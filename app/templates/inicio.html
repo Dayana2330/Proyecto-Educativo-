@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}Aprende Jugando - Selecciona quién eres{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/inicio.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="contenedor-inicio" aria-labelledby="titulo-principal">
+    <header class="encabezado-inicio">
+        <div class="pildora-titulo" data-descripcion="Bienvenido a Aprende jugando.">
+            <h1 id="titulo-principal">Aprende jugando</h1>
+        </div>
+        <p class="subtitulo-inicio" data-descripcion="Selecciona quién eres: Niño o Niña, o Administrador.">
+            Selecciona quién eres
+        </p>
+    </header>
+
+    <div class="grid-roles" role="group" aria-label="Opciones de perfil">
+        <a href="/login-estudiante" id="card-nino" class="tarjeta-rol" 
+           data-descripcion="Opción Niño o Niña. Presiona Enter o haz clic para ingresar a tus lecciones."
+           aria-label="Niño o Niña">
+            <div class="icono-rol" aria-hidden="true">
+                <svg viewBox="0 0 120 120">
+                    <circle cx="60" cy="65" r="38" fill="none" stroke="#081C38" stroke-width="7"/>
+                    <path d="M22 65 C12 65, 12 82, 24 82" fill="none" stroke="#081C38" stroke-width="7" stroke-linecap="round"/>
+                    <path d="M98 65 C108 65, 108 82, 96 82" fill="none" stroke="#081C38" stroke-width="7" stroke-linecap="round"/>
+                    <path d="M23 55 C25 22, 95 22, 97 55 C85 45, 75 52, 65 40 C55 52, 35 45, 23 55 Z" fill="#081C38"/>
+                    <circle cx="46" cy="66" r="5" fill="#081C38"/>
+                    <circle cx="74" cy="66" r="5" fill="#081C38"/>
+                    <path d="M47 80 Q60 92 73 80" fill="none" stroke="#081C38" stroke-width="6" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <span class="etiqueta-rol">Niño / Niña</span>
+        </a>
+
+        <a href="/login-admin" id="card-admin" class="tarjeta-rol" 
+           data-descripcion="Opción Administrador. Exclusivo para docentes o encargados."
+           aria-label="Administrador">
+            <div class="icono-rol" aria-hidden="true">
+                <svg viewBox="0 0 120 120">
+                    <circle cx="60" cy="34" r="18" fill="none" stroke="#081C38" stroke-width="7"/>
+                    <path d="M26 78 C26 58, 94 58, 94 78" fill="none" stroke="#081C38" stroke-width="7" stroke-linecap="round"/>
+                    <rect x="30" y="64" width="60" height="38" rx="5" fill="#F8C300" stroke="#081C38" stroke-width="7"/>
+                    <line x1="20" y1="102" x2="100" y2="102" stroke="#081C38" stroke-width="7" stroke-linecap="round"/>
+                    <rect x="53" y="80" width="14" height="11" rx="2" fill="#081C38"/>
+                    <path d="M56 80 V76 A4 4 0 0 1 64 76 V80" fill="none" stroke="#081C38" stroke-width="3"/>
+                    <circle cx="60" cy="85" r="1.5" fill="#F8C300"/>
+                </svg>
+            </div>
+            <span class="etiqueta-rol">Administrador</span>
+        </a>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/inicio.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,98 @@
+.contenedor-inicio {
+    max-width: 1100px;
+    width: 100%;
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.2rem;
+}
+
+.encabezado-inicio {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.2rem;
+}
+
+.pildora-titulo {
+    border: 5px solid var(--color-amarillo);
+    border-radius: 50px;
+    padding: 0.7rem 3rem;
+    transition: transform 0.2s ease;
+}
+
+.pildora-titulo:hover {
+    transform: scale(1.05);
+}
+
+#titulo-principal {
+    font-size: calc(3.2rem * var(--factor-escala));
+    font-weight: 800;
+    color: var(--color-blanco);
+    letter-spacing: 0.5px;
+}
+
+.subtitulo-inicio {
+    font-size: calc(2.1rem * var(--factor-escala));
+    font-weight: 700;
+    color: var(--color-blanco);
+    transition: transform 0.2s ease;
+}
+
+.subtitulo-inicio:hover {
+    transform: scale(1.05);
+}
+
+/* Tarjetas principales de selección */
+.grid-roles {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2.5rem;
+    width: 100%;
+}
+
+.tarjeta-rol {
+    background-color: var(--color-amarillo);
+    color: var(--color-texto-oscuro);
+    border: 6px solid var(--color-blanco);
+    border-radius: 36px;
+    padding: 2.5rem 2rem;
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2rem;
+    min-height: 310px;
+    transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tarjeta-rol:hover,
+.tarjeta-rol:focus-visible {
+    background-color: var(--color-amarillo-hover);
+    transform: scale(1.04);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.icono-rol svg {
+    width: calc(155px * var(--factor-escala));
+    height: calc(155px * var(--factor-escala));
+}
+
+.etiqueta-rol {
+    font-size: calc(2.4rem * var(--factor-escala));
+    font-weight: 800;
+    text-align: center;
+}
+
+/* Adaptación para pantallas medianas */
+@media (max-width: 850px) {
+    .grid-roles {
+        grid-template-columns: 1fr;
+    }
+    .barra-accesibilidad {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

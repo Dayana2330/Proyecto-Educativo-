@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Estudiantes - Aprende Jugando</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_estudiantes.css') }}">
+</head>
+<body>
+    <!-- Barra superior -->
+    <header class="barra-superior">
+        <div class="bloque-izquierdo">
+            <a href="{{ url_for('admin.panel') }}" class="btn-volver">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                <span>Volver al panel</span>
+            </a>
+        </div>
+
+        <div class="marca-header">
+            <svg class="logo-libro" viewBox="0 0 64 64" aria-hidden="true">
+                <line x1="22" y1="12" x2="19" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="30" y1="10" x2="30" y2="4" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="38" y1="12" x2="41" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <path d="M10 20 C18 18, 26 20, 32 24 L32 50 C26 46, 18 44, 10 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M54 20 C46 18, 38 20, 32 24 L32 50 C38 46, 46 44, 54 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                <circle cx="17" cy="28" r="1.8" fill="#FFFFFF"/>
+                <circle cx="23" cy="28" r="1.8" fill="#FFFFFF"/>
+                <circle cx="17" cy="34" r="1.8" fill="#FFFFFF"/>
+                <circle cx="23" cy="39" r="1.8" fill="#FFFFFF"/>
+            </svg>
+            <div class="titulos-marca">
+                <span class="titulo-app">Aprende Jugando</span>
+                <span class="etiqueta-panel">Panel Administrativo</span>
+            </div>
+        </div>
+
+        <div class="bloque-derecho">
+            <span class="separador-vertical" aria-hidden="true"></span>
+            <div class="perfil-admin" title="{{ session.get('admin_nombre', 'Administrador') }}">
+                <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                    <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                </svg>
+                <span>{{ session.get('admin_nombre', 'Administrador').split(' ')[0] }}</span>
+            </div>
+
+            <a href="{{ url_for('auth.logout_admin') }}" class="btn-cerrar-sesion">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                </svg>
+                <span>Cerrar sesión</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="contenedor-principal">
+        <div class="encabezado-seccion">
+            <h1>Gestión de Estudiantes</h1>
+            <p>Registra estudiantes, autoriza sus datos y configura su perfil de accesibilidad</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="contenedor-alertas">
+                    {% for category, message in messages %}
+                        <div class="alerta alerta-{{ category }}" role="alert">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- TARJETA SUPERIOR: Registrar Nuevo Estudiante -->
+        <section class="tarjeta-bloque" aria-labelledby="titulo-registrar">
+            <h2 id="titulo-registrar" class="titulo-tarjeta">Registrar Nuevo Estudiante</h2>
+
+            <form action="{{ url_for('admin.gestionar_estudiantes') }}" method="POST" novalidate>
+                <div class="grid-registro">
+                    <!-- Columna Izquierda: Datos del estudiante y acudiente -->
+                    <div class="columna-datos">
+                        <div class="grupo-campo">
+                            <label for="nombre_completo">Nombre completo del estudiante</label>
+                            <div class="input-con-icono">
+                                <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                                </svg>
+                                <input type="text" id="nombre_completo" name="nombre_completo"
+                                       placeholder="Ej. Sofía Ramírez"
+                                       value="{{ datos_form.get('nombre_completo', '') if datos_form else '' }}" required>
+                            </div>
+                        </div>
+
+                        <div class="grupo-campo">
+                            <label for="nombre_acudiente">Nombre completo del acudiente</label>
+                            <div class="input-con-icono">
+                                <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+                                </svg>
+                                <input type="text" id="nombre_acudiente" name="nombre_acudiente"
+                                       placeholder="Ej. Laura Gómez"
+                                       value="{{ datos_form.get('nombre_acudiente', '') if datos_form else '' }}" required>
+                            </div>
+                        </div>
+
+                        <div class="grupo-campo">
+                            <span class="etiqueta-obligatoria">Autorización del acudiente <span class="asterisco">*</span></span>
+                            <label class="caja-autorizacion" for="autorizacion_datos">
+                                <input type="checkbox" id="autorizacion_datos" name="autorizacion_datos"
+                                       {{ 'checked' if datos_form and datos_form.get('autorizacion_datos') else '' }} required>
+                                <span>Autorizo el tratamiento de datos personales y registro del menor (Ley 1581 de 2012)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="divisor-columnas" aria-hidden="true"></div>
+
+                    <!-- Columna Derecha: Configuración de Accesibilidad -->
+                    <div class="columna-accesibilidad">
+                        <h3>Configuración de Accesibilidad del Perfil</h3>
+
+                        <!-- Tema / Contraste -->
+                        <div class="fila-config">
+                            <span class="label-config">Tema / Contraste</span>
+                            <div class="selector-contraste" role="group" aria-label="Seleccionar tema de contraste">
+                                <input type="hidden" name="tema_contraste" id="tema_contraste" value="blanco_negro">
+                                <button type="button" class="btn-tema activo" data-tema="blanco_negro">Blanco con Negro</button>
+                                <button type="button" class="btn-tema" data-tema="azul_blanco">Azul con Blanco</button>
+                            </div>
+                        </div>
+
+                        <!-- Tamaño de letra -->
+                        <div class="fila-config">
+                            <label for="tamano_letra" class="label-config">Tamaño de letra</label>
+                            <div class="control-stepper">
+                                <input type="hidden" name="tamano_letra" id="tamano_letra" value="20">
+                                <button type="button" id="btn-bajar-letra" class="btn-step" aria-label="Disminuir tamaño de letra">▼</button>
+                                <span id="valor-letra" class="valor-step">20 pt</span>
+                                <button type="button" id="btn-subir-letra" class="btn-step" aria-label="Aumentar tamaño de letra">▲</button>
+                                <span class="rango-info">Rango: 20 pt – 32 pt</span>
+                            </div>
+                        </div>
+
+                        <!-- Audiodescripción: Volumen y Velocidad -->
+                        <div class="bloque-sliders">
+                            <span class="subtitulo-sliders">Audiodescripción</span>
+
+                            <div class="fila-slider">
+                                <label for="volumen_audio" class="label-config">Volumen</label>
+                                <span class="extremo-slider">0%</span>
+                                <div class="contenedor-range">
+                                    <span id="badge-volumen" class="valor-flotante">50%</span>
+                                    <input type="range" id="volumen_audio" name="volumen_audio" min="0" max="100" step="5" value="50">
+                                </div>
+                                <span class="extremo-slider">100%</span>
+                            </div>
+
+                            <div class="fila-slider">
+                                <label for="velocidad_audio" class="label-config">Velocidad</label>
+                                <span class="extremo-slider">0.5x</span>
+                                <div class="contenedor-range">
+                                    <input type="range" id="velocidad_audio" name="velocidad_audio" min="0.5" max="2.0" step="0.1" value="1.0">
+                                    <span id="badge-velocidad" class="valor-flotante abajo">1.0x</span>
+                                </div>
+                                <span class="extremo-slider">2.0x</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="contenedor-boton-principal">
+                    <button type="submit" class="btn-amarillo">Registrar estudiante</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- TARJETA INFERIOR: Estudiantes Registrados -->
+        <section class="tarjeta-bloque" aria-labelledby="titulo-registrados">
+            <h2 id="titulo-registrados" class="titulo-tarjeta">Estudiantes Registrados</h2>
+
+            <div class="grid-registrados">
+                <!-- Izquierda: Buscador y botón Visualizar -->
+                <form action="{{ url_for('admin.gestionar_estudiantes') }}" method="GET" class="columna-busqueda">
+                    <input type="hidden" name="ver" value="1">
+                    <div class="input-con-icono">
+                        <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                        </svg>
+                        <input type="text" name="q" value="{{ busqueda }}" placeholder="Buscar estudiante por nombre...">
+                    </div>
+                    <button type="submit" class="btn-amarillo">Visualizar registros</button>
+                </form>
+
+                <!-- Derecha: Lista de estudiantes o estado inicial -->
+                <div class="columna-lista-estudiantes">
+                    {% if mostrar_lista %}
+                        {% if estudiantes %}
+                            <div class="lista-estudiantes">
+                                {% for est in estudiantes %}
+                                    <article class="tarjeta-estudiante">
+                                        <div class="cabecera-estudiante">
+                                            <div>
+                                                <strong>{{ est.nombre_completo }}</strong>
+                                                <p>Acudiente: {{ est.nombre_acudiente }}</p>
+                                                <small>
+                                                    {{ 'Blanco/Negro' if est.tema_contraste == 'blanco_negro' else 'Azul/Blanco' }} ·
+                                                    {{ est.tamano_letra }} pt · Vol {{ est.volumen_audio }}% · Vel {{ est.velocidad_audio }}x
+                                                </small>
+                                            </div>
+                                            <span class="badge-estado {{ 'activo' if est.activo else 'inactivo' }}">
+                                                {{ 'Activo' if est.activo else 'Inactivo' }}
+                                            </span>
+                                        </div>
+
+                                        <div class="acciones-estudiante">
+                                            <form action="{{ url_for('admin.cambiar_estado_estudiante', estudiante_id=est.id) }}" method="POST" class="form-inline">
+                                                <input type="hidden" name="q" value="{{ busqueda }}">
+                                                <button type="submit" class="btn-accion {{ 'btn-deshabilitar' if est.activo else 'btn-habilitar' }}">
+                                                    {{ 'Deshabilitar' if est.activo else 'Habilitar' }}
+                                                </button>
+                                            </form>
+
+                                            <button type="button"
+                                                    class="btn-accion btn-editar-perfil"
+                                                    data-id="{{ est.id }}"
+                                                    data-nombre="{{ est.nombre_completo }}"
+                                                    data-acudiente="{{ est.nombre_acudiente }}"
+                                                    data-tema="{{ est.tema_contraste }}"
+                                                    data-letra="{{ est.tamano_letra }}"
+                                                    data-volumen="{{ est.volumen_audio }}"
+                                                    data-velocidad="{{ est.velocidad_audio }}">
+                                                Editar / Accesibilidad
+                                            </button>
+                                        </div>
+                                    </article>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="estado-vacio">
+                                <p>No se encontraron estudiantes con "{{ busqueda }}".</p>
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="estado-vacio">
+                            <p>Escribe un nombre o presiona <strong>"Visualizar registros"</strong> para consultar los estudiantes inscritos.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL PARA EDITAR ESTUDIANTE Y ACCESIBILIDAD -->
+    <div id="modal-estudiante" class="modal-fondo" hidden>
+        <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-est">
+            <h3 id="titulo-modal-est">Editar Estudiante y Accesibilidad</h3>
+            <form id="form-editar-estudiante" method="POST" class="form-modal">
+                <input type="hidden" name="q" value="{{ busqueda }}">
+
+                <div class="grupo-campo">
+                    <label for="edit_nombre">Nombre del estudiante</label>
+                    <input type="text" id="edit_nombre" name="nombre_completo" class="input-simple" required>
+                </div>
+
+                <div class="grupo-campo">
+                    <label for="edit_acudiente">Nombre del acudiente</label>
+                    <input type="text" id="edit_acudiente" name="nombre_acudiente" class="input-simple" required>
+                </div>
+
+                <div class="grupo-campo">
+                    <label for="edit_tema">Tema / Contraste</label>
+                    <select id="edit_tema" name="tema_contraste" class="input-simple">
+                        <option value="blanco_negro">Blanco con Negro</option>
+                        <option value="azul_blanco">Azul con Blanco</option>
+                    </select>
+                </div>
+
+                <div class="grid-modal-numeros">
+                    <div class="grupo-campo">
+                        <label for="edit_letra">Letra (20–32 pt)</label>
+                        <input type="number" id="edit_letra" name="tamano_letra" min="20" max="32" step="2" class="input-simple">
+                    </div>
+                    <div class="grupo-campo">
+                        <label for="edit_volumen">Volumen (%)</label>
+                        <input type="number" id="edit_volumen" name="volumen_audio" min="0" max="100" step="5" class="input-simple">
+                    </div>
+                    <div class="grupo-campo">
+                        <label for="edit_velocidad">Velocidad (x)</label>
+                        <input type="number" id="edit_velocidad" name="velocidad_audio" min="0.5" max="2.0" step="0.1" class="input-simple">
+                    </div>
+                </div>
+
+                <div class="botones-modal">
+                    <button type="button" id="btn-cerrar-modal-est" class="btn-accion btn-deshabilitar">Cancelar</button>
+                    <button type="submit" class="btn-accion btn-editar-perfil">Guardar cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 1. Selector de Tema/Contraste
+        const inputTema = document.getElementById('tema_contraste');
+        document.querySelectorAll('.btn-tema').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.btn-tema').forEach(b => b.classList.remove('activo'));
+                btn.classList.add('activo');
+                inputTema.value = btn.getAttribute('data-tema');
+            });
+        });
+
+        // 2. Stepper de Tamaño de Letra (20 pt a 32 pt)
+        const inputLetra = document.getElementById('tamano_letra');
+        const textoLetra = document.getElementById('valor-letra');
+        let tamanoActual = 20;
+
+        document.getElementById('btn-bajar-letra').addEventListener('click', () => {
+            if (tamanoActual > 20) {
+                tamanoActual -= 2;
+                inputLetra.value = tamanoActual;
+                textoLetra.textContent = `${tamanoActual} pt`;
+            }
+        });
+
+        document.getElementById('btn-subir-letra').addEventListener('click', () => {
+            if (tamanoActual < 32) {
+                tamanoActual += 2;
+                inputLetra.value = tamanoActual;
+                textoLetra.textContent = `${tamanoActual} pt`;
+            }
+        });
+
+        // 3. Sliders de Volumen y Velocidad en tiempo real
+        const sliderVol = document.getElementById('volumen_audio');
+        const badgeVol = document.getElementById('badge-volumen');
+        sliderVol.addEventListener('input', () => {
+            badgeVol.textContent = `${sliderVol.value}%`;
+        });
+
+        const sliderVel = document.getElementById('velocidad_audio');
+        const badgeVel = document.getElementById('badge-velocidad');
+        sliderVel.addEventListener('input', () => {
+            badgeVel.textContent = `${parseFloat(sliderVel.value).toFixed(1)}x`;
+        });
+
+        // 4. Modal de Edición / Accesibilidad
+        const modalEst = document.getElementById('modal-estudiante');
+        const formEditar = document.getElementById('form-editar-estudiante');
+
+        document.querySelectorAll('.btn-editar-perfil').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-id');
+                formEditar.action = `/admin/estudiantes/${id}/editar`;
+                document.getElementById('edit_nombre').value = btn.getAttribute('data-nombre');
+                document.getElementById('edit_acudiente').value = btn.getAttribute('data-acudiente');
+                document.getElementById('edit_tema').value = btn.getAttribute('data-tema');
+                document.getElementById('edit_letra').value = btn.getAttribute('data-letra');
+                document.getElementById('edit_volumen').value = btn.getAttribute('data-volumen');
+                document.getElementById('edit_velocidad').value = btn.getAttribute('data-velocidad');
+                modalEst.hidden = false;
+            });
+        });
+
+        document.getElementById('btn-cerrar-modal-est').addEventListener('click', () => {
+            modalEst.hidden = true;
+        });
+
+        modalEst.addEventListener('click', (e) => {
+            if (e.target === modalEst) modalEst.hidden = true;
+        });
+    </script>
+</body>
+</html>

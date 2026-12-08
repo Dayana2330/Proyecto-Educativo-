@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Administradores - Aprende Jugando</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_administradores.css') }}">
+</head>
+<body>
+    <!-- Barra superior -->
+    <header class="barra-superior">
+        <div class="bloque-izquierdo">
+            <a href="{{ url_for('admin.panel') }}" class="btn-volver">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                <span>Volver al panel</span>
+            </a>
+        </div>
+
+        <div class="marca-header">
+            <svg class="logo-libro" viewBox="0 0 64 64" aria-hidden="true">
+                <line x1="22" y1="12" x2="19" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="30" y1="10" x2="30" y2="4" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="38" y1="12" x2="41" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <path d="M10 20 C18 18, 26 20, 32 24 L32 50 C26 46, 18 44, 10 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M54 20 C46 18, 38 20, 32 24 L32 50 C38 46, 46 44, 54 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                <circle cx="17" cy="28" r="1.8" fill="#FFFFFF"/>
+                <circle cx="23" cy="28" r="1.8" fill="#FFFFFF"/>
+                <circle cx="17" cy="34" r="1.8" fill="#FFFFFF"/>
+                <circle cx="23" cy="39" r="1.8" fill="#FFFFFF"/>
+            </svg>
+            <div class="titulos-marca">
+                <span class="titulo-app">Aprende Jugando</span>
+                <span class="etiqueta-panel">Panel Administrativo</span>
+            </div>
+        </div>
+
+        <div class="bloque-derecho">
+            <span class="separador-vertical" aria-hidden="true"></span>
+            <div class="perfil-admin" title="{{ session.get('admin_nombre', 'Administrador') }}">
+                <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                    <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                </svg>
+                <span>Administrador</span>
+            </div>
+
+            <a href="{{ url_for('auth.logout_admin') }}" class="btn-cerrar-sesion">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                </svg>
+                <span>Cerrar sesión</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="contenedor-principal">
+        <div class="encabezado-seccion">
+            <h1>Gestión de Administradores</h1>
+            <p>Crea nuevas cuentas administrativas y consulta el personal autorizado</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="contenedor-alertas">
+                    {% for category, message in messages %}
+                        <div class="alerta alerta-{{ category }}" role="alert">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <div class="grid-dos-columnas">
+            <!-- COLUMNA IZQUIERDA: Crear Nuevo Administrador -->
+            <section class="tarjeta-columna" aria-labelledby="titulo-crear">
+                <h2 id="titulo-crear">Crear Nuevo Administrador</h2>
+
+                <form action="{{ url_for('admin.gestionar_administradores') }}" method="POST" class="formulario-admin" novalidate>
+                    <div class="grupo-campo">
+                        <label for="nombre_completo">Nombre completo</label>
+                        <div class="input-con-icono">
+                            <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                            </svg>
+                            <input type="text" id="nombre_completo" name="nombre_completo"
+                                   placeholder="Ej. Carlos Andrés Pérez"
+                                   value="{{ datos_form.get('nombre_completo', '') if datos_form else '' }}" required>
+                        </div>
+                    </div>
+
+                    <div class="grupo-campo">
+                        <label for="correo">Correo electrónico</label>
+                        <div class="input-con-icono">
+                            <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="currentColor" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+                            </svg>
+                            <input type="email" id="correo" name="correo"
+                                   placeholder="admin@correo.com"
+                                   value="{{ datos_form.get('correo', '') if datos_form else '' }}" required>
+                        </div>
+                    </div>
+
+                    <div class="grupo-campo">
+                        <label for="contrasena">Contraseña</label>
+                        <div class="input-con-icono">
+                            <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
+                            </svg>
+                            <input type="password" id="contrasena" name="contrasena" placeholder="••••••••" required>
+                            <button type="button" class="btn-ojo" data-target="contrasena" aria-label="Mostrar u ocultar contraseña">
+                                <svg viewBox="0 0 24 24" width="20" height="20">
+                                    <path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <small class="ayuda-campo">Mínimo 8 caracteres, con letras, números y caracteres especiales.</small>
+                    </div>
+
+                    <div class="grupo-campo">
+                        <label for="confirmar_contrasena">Confirmar contraseña</label>
+                        <div class="input-con-icono">
+                            <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
+                            </svg>
+                            <input type="password" id="confirmar_contrasena" name="confirmar_contrasena" placeholder="••••••••" required>
+                            <button type="button" class="btn-ojo" data-target="confirmar_contrasena" aria-label="Mostrar u ocultar confirmación">
+                                <svg viewBox="0 0 24 24" width="20" height="20">
+                                    <path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-amarillo">Crear administrador</button>
+                </form>
+            </section>
+
+            <!-- COLUMNA DERECHA: Administradores Registrados -->
+            <section class="tarjeta-columna" aria-labelledby="titulo-registrados">
+                <h2 id="titulo-registrados">Administradores Registrados</h2>
+
+                <form action="{{ url_for('admin.gestionar_administradores') }}" method="GET" class="form-busqueda">
+                    <input type="hidden" name="ver" value="1">
+                    <div class="input-con-icono">
+                        <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                        </svg>
+                        <input type="text" name="q" value="{{ busqueda }}"
+                               placeholder="Buscar administrador por nombre o correo...">
+                    </div>
+                    <button type="submit" class="btn-amarillo">Visualizar registros</button>
+                </form>
+
+                <div class="caja-resultados">
+                    {% if mostrar_lista %}
+                        {% if administradores %}
+                            <div class="lista-registros">
+                                {% for adm in administradores %}
+                                    {% set perms = adm.obtener_permisos() %}
+                                    <article class="item-registro">
+                                        <div class="cabecera-registro">
+                                            <div class="info-registro">
+                                                <strong>{{ adm.nombre_completo }}</strong>
+                                                <span>{{ adm.correo }}</span>
+                                                <small>Registrado el {{ adm.creado_en.strftime('%d/%m/%Y') }}</small>
+                                            </div>
+                                            <span class="badge-estado {{ 'activo' if adm.activo else 'inactivo' }}">
+                                                {{ 'Activo' if adm.activo else 'Inactivo' }}
+                                            </span>
+                                        </div>
+
+                                        <div class="acciones-registro">
+                                            <form action="{{ url_for('admin.cambiar_estado_administrador', admin_id=adm.id) }}" method="POST" class="form-inline">
+                                                <input type="hidden" name="q" value="{{ busqueda }}">
+                                                <button type="submit" class="btn-accion {{ 'btn-deshabilitar' if adm.activo else 'btn-habilitar' }}">
+                                                    {{ 'Deshabilitar' if adm.activo else 'Habilitar' }}
+                                                </button>
+                                            </form>
+
+                                            <button type="button"
+                                                    class="btn-accion btn-permisos"
+                                                    data-id="{{ adm.id }}"
+                                                    data-nombre="{{ adm.nombre_completo }}"
+                                                    data-estudiantes="{{ '1' if perms.estudiantes else '0' }}"
+                                                    data-modulos="{{ '1' if perms.modulos else '0' }}"
+                                                    data-actividades="{{ '1' if perms.actividades else '0' }}"
+                                                    data-resultados="{{ '1' if perms.resultados else '0' }}"
+                                                    data-administradores="{{ '1' if perms.administradores else '0' }}">
+                                                Permisos
+                                            </button>
+                                        </div>
+                                    </article>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="estado-vacio">
+                                <svg viewBox="0 0 64 64" width="60" height="60" aria-hidden="true">
+                                    <path d="M18 14 H26 L29 26 L31 44 C31 48, 27 51, 22 51 C17 51, 13 48, 13 44 L15 26 Z" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linejoin="round"/>
+                                    <path d="M46 14 H38 L35 26 L33 44 C33 48, 37 51, 42 51 C47 51, 51 48, 51 44 L49 26 Z" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linejoin="round"/>
+                                    <line x1="28" y1="26" x2="36" y2="26" stroke="#94A3B8" stroke-width="2.5"/>
+                                    <line x1="29" y1="35" x2="35" y2="35" stroke="#94A3B8" stroke-width="2.5"/>
+                                </svg>
+                                <p class="texto-vacio-principal">No se encontraron administradores con "{{ busqueda }}".</p>
+                                <span class="texto-vacio-secundario">Sin registros para mostrar</span>
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="estado-vacio">
+                            <svg viewBox="0 0 64 64" width="60" height="60" aria-hidden="true">
+                                <path d="M18 14 H26 L29 26 L31 44 C31 48, 27 51, 22 51 C17 51, 13 48, 13 44 L15 26 Z" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linejoin="round"/>
+                                <path d="M46 14 H38 L35 26 L33 44 C33 48, 37 51, 42 51 C47 51, 51 48, 51 44 L49 26 Z" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linejoin="round"/>
+                                <line x1="28" y1="26" x2="36" y2="26" stroke="#94A3B8" stroke-width="2.5"/>
+                                <line x1="29" y1="35" x2="35" y2="35" stroke="#94A3B8" stroke-width="2.5"/>
+                            </svg>
+                            <p class="texto-vacio-principal">
+                                Utilice la búsqueda o presione el botón "Visualizar registros" para cargar la lista de personal autorizado.
+                            </p>
+                            <span class="texto-vacio-secundario">Sin registros para mostrar</span>
+                        </div>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- MODAL DE PERMISOS -->
+    <div id="modal-permisos" class="modal-fondo" hidden>
+        <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-permisos">
+            <h3 id="titulo-modal-permisos">Permisos de Administrador</h3>
+            <p id="subtitulo-modal-permisos" class="subtitulo-modal"></p>
+
+            <form id="form-permisos" method="POST">
+                <input type="hidden" name="q" value="{{ busqueda }}">
+
+                <div class="lista-checks">
+                    <label class="item-check">
+                        <input type="checkbox" name="perm_estudiantes" id="perm_estudiantes">
+                        <span>Gestionar Estudiantes</span>
+                    </label>
+                    <label class="item-check">
+                        <input type="checkbox" name="perm_modulos" id="perm_modulos">
+                        <span>Gestionar Módulos</span>
+                    </label>
+                    <label class="item-check">
+                        <input type="checkbox" name="perm_actividades" id="perm_actividades">
+                        <span>Gestionar Actividades</span>
+                    </label>
+                    <label class="item-check">
+                        <input type="checkbox" name="perm_resultados" id="perm_resultados">
+                        <span>Consultar Resultados y Progreso</span>
+                    </label>
+                    <label class="item-check">
+                        <input type="checkbox" name="perm_administradores" id="perm_administradores">
+                        <span>Gestionar Cuentas Administrativas</span>
+                    </label>
+                </div>
+
+                <div class="botones-modal">
+                    <button type="button" id="btn-cerrar-modal" class="btn-accion btn-deshabilitar">Cancelar</button>
+                    <button type="submit" class="btn-accion btn-permisos">Guardar permisos</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Mostrar / ocultar contraseñas
+        document.querySelectorAll('.btn-ojo').forEach(boton => {
+            boton.addEventListener('click', () => {
+                const input = document.getElementById(boton.getAttribute('data-target'));
+                const esPassword = input.type === 'password';
+                input.type = esPassword ? 'text' : 'password';
+                boton.innerHTML = esPassword
+                    ? '<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>'
+                    : '<svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg>';
+            });
+        });
+
+        // Lógica del Modal de Permisos
+        const modal = document.getElementById('modal-permisos');
+        const formPermisos = document.getElementById('form-permisos');
+        const subtituloModal = document.getElementById('subtitulo-modal-permisos');
+        const btnCerrarModal = document.getElementById('btn-cerrar-modal');
+
+        document.querySelectorAll('.btn-permisos[data-id]').forEach(boton => {
+            boton.addEventListener('click', () => {
+                const id = boton.getAttribute('data-id');
+                const nombre = boton.getAttribute('data-nombre');
+
+                formPermisos.action = `/admin/administradores/${id}/permisos`;
+                subtituloModal.textContent = `Selecciona las secciones autorizadas para ${nombre}:`;
+
+                document.getElementById('perm_estudiantes').checked = boton.getAttribute('data-estudiantes') === '1';
+                document.getElementById('perm_modulos').checked = boton.getAttribute('data-modulos') === '1';
+                document.getElementById('perm_actividades').checked = boton.getAttribute('data-actividades') === '1';
+                document.getElementById('perm_resultados').checked = boton.getAttribute('data-resultados') === '1';
+                document.getElementById('perm_administradores').checked = boton.getAttribute('data-administradores') === '1';
+
+                modal.hidden = false;
+            });
+        });
+
+        btnCerrarModal.addEventListener('click', () => {
+            modal.hidden = true;
+        });
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                modal.hidden = true;
+            }
+        });
+    </script>
+</body>
+</html>

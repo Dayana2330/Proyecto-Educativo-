@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Administrativo - Aprende Jugando</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_panel.css') }}">
+</head>
+<body>
+    <!-- Barra superior -->
+    <header class="barra-superior">
+        <div class="bloque-izquierdo">
+            <a href="{{ url_for('main.index') }}" class="btn-inicio">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                <span>Inicio</span>
+            </a>
+            <span class="separador-vertical" aria-hidden="true"></span>
+        </div>
+
+        <div class="marca-header">
+            <svg class="logo-libro" viewBox="0 0 64 64" aria-hidden="true">
+                <line x1="22" y1="12" x2="19" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="30" y1="10" x2="30" y2="4" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="38" y1="12" x2="41" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <path d="M10 20 C18 18, 26 20, 32 24 L32 50 C26 46, 18 44, 10 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M54 20 C46 18, 38 20, 32 24 L32 50 C38 46, 46 44, 54 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                <circle cx="17" cy="28" r="1.8" fill="#FFFFFF"/>
+                <circle cx="23" cy="28" r="1.8" fill="#FFFFFF"/>
+                <circle cx="17" cy="34" r="1.8" fill="#FFFFFF"/>
+                <circle cx="23" cy="39" r="1.8" fill="#FFFFFF"/>
+            </svg>
+            <div class="titulos-marca">
+                <span class="titulo-app">Aprende Jugando</span>
+                <span class="etiqueta-panel">Panel Administrativo</span>
+            </div>
+        </div>
+
+        <div class="bloque-derecho">
+            <span class="separador-vertical" aria-hidden="true"></span>
+            <div class="perfil-admin" title="{{ session.get('admin_nombre', 'Administrador') }}">
+                <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                    <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                </svg>
+                <span>{{ session.get('admin_nombre', 'Administrador').split(' ')[0] }}</span>
+            </div>
+
+            <a href="{{ url_for('auth.logout_admin') }}" class="btn-cerrar-sesion">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                </svg>
+                <span>Cerrar sesión</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Contenedor de tarjetas de gestión -->
+    <main class="contenedor-panel">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="contenedor-alertas">
+                    {% for category, message in messages %}
+                        <div class="alerta alerta-{{ category }}" role="alert">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% if total_activos == 0 %}
+            <div class="sin-permisos-box">
+                <h2>Sin módulos asignados</h2>
+                <p>Tu cuenta aún no tiene permisos activos. Solicita al administrador principal que habilite tus secciones de trabajo.</p>
+            </div>
+        {% else %}
+            <div class="grid-opciones">
+                {% if permisos.estudiantes %}
+                    <a href="{{ url_for('admin.gestionar_estudiantes') }}" class="tarjeta-opcion">
+                        <div class="icono-opcion">
+                            <svg viewBox="0 0 80 80" aria-hidden="true">
+                                <circle cx="26" cy="42" r="15" fill="#FFE0C2" stroke="#081C38" stroke-width="3.5"/>
+                                <path d="M11 39 C11 25, 41 25, 41 39 C35 33, 17 33, 11 39 Z" fill="#081C38"/>
+                                <circle cx="21" cy="41" r="2" fill="#081C38"/>
+                                <circle cx="31" cy="41" r="2" fill="#081C38"/>
+                                <path d="M22 47 Q26 51 30 47" fill="none" stroke="#081C38" stroke-width="2.5" stroke-linecap="round"/>
+                                <path d="M46 24 L54 19 L62 24 L54 28 Z" fill="#F8C300" stroke="#081C38" stroke-width="2.5" stroke-linejoin="round"/>
+                                <circle cx="54" cy="44" r="15" fill="#FFE0C2" stroke="#081C38" stroke-width="3.5"/>
+                                <path d="M39 41 C39 27, 69 27, 69 41 C63 35, 45 35, 39 41 Z" fill="#081C38"/>
+                                <circle cx="49" cy="43" r="2" fill="#081C38"/>
+                                <circle cx="59" cy="43" r="2" fill="#081C38"/>
+                                <path d="M50 49 Q54 53 58 49" fill="none" stroke="#081C38" stroke-width="2.5" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <span class="linea-divisoria" aria-hidden="true"></span>
+                        <div class="texto-opcion">
+                            <h2>ESTUDIANTES</h2>
+                            <p>Gestionar estudiantes</p>
+                        </div>
+                    </a>
+                {% endif %}
+
+                {% if permisos.modulos %}
+                    <a href="#modulos" class="tarjeta-opcion">
+                        <div class="icono-opcion">
+                            <svg viewBox="0 0 80 80" aria-hidden="true">
+                                <path d="M18 22 L58 22 C62 22, 62 36, 58 36 L18 36 Z" fill="#1D569E" stroke="#081C38" stroke-width="3.5" stroke-linejoin="round"/>
+                                <path d="M20 26 L56 26 L56 32 L20 32 Z" fill="#FFFFFF"/>
+                                <path d="M22 38 L62 38 C66 38, 66 54, 62 54 L22 54 Z" fill="#1D569E" stroke="#081C38" stroke-width="3.5" stroke-linejoin="round"/>
+                                <path d="M24 42 L60 42 L60 50 L24 50 Z" fill="#FFFFFF"/>
+                                <path d="M36 46 L48 46 L48 64 L42 59 L36 64 Z" fill="#F8C300" stroke="#081C38" stroke-width="3" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <span class="linea-divisoria" aria-hidden="true"></span>
+                        <div class="texto-opcion">
+                            <h2>MÓDULOS</h2>
+                            <p>Gestionar módulos</p>
+                        </div>
+                    </a>
+                {% endif %}
+
+                {% if permisos.actividades %}
+                    <a href="#actividades" class="tarjeta-opcion">
+                        <div class="icono-opcion">
+                            <svg viewBox="0 0 80 80" aria-hidden="true">
+                                <line x1="31" y1="22" x2="27" y2="14" stroke="#F8C300" stroke-width="3.5" stroke-linecap="round"/>
+                                <line x1="40" y1="20" x2="40" y2="11" stroke="#F8C300" stroke-width="3.5" stroke-linecap="round"/>
+                                <line x1="49" y1="22" x2="53" y2="14" stroke="#F8C300" stroke-width="3.5" stroke-linecap="round"/>
+                                <path d="M22 30 H58 C65 30, 70 40, 68 53 C66 60, 59 61, 55 55 L49 48 H31 L25 55 C21 61, 14 60, 12 53 C10 40, 15 30, 22 30 Z" fill="#1D569E" stroke="#081C38" stroke-width="3.5" stroke-linejoin="round"/>
+                                <rect x="23" y="35" width="4" height="12" rx="1" fill="#FFFFFF"/>
+                                <rect x="19" y="39" width="12" height="4" rx="1" fill="#FFFFFF"/>
+                                <circle cx="54" cy="36" r="2.3" fill="#F8C300"/>
+                                <circle cx="59" cy="41" r="2.3" fill="#F8C300"/>
+                                <circle cx="49" cy="41" r="2.3" fill="#F8C300"/>
+                                <circle cx="54" cy="46" r="2.3" fill="#F8C300"/>
+                            </svg>
+                        </div>
+                        <span class="linea-divisoria" aria-hidden="true"></span>
+                        <div class="texto-opcion">
+                            <h2>ACTIVIDADES</h2>
+                            <p>Gestionar actividades</p>
+                        </div>
+                    </a>
+                {% endif %}
+
+                {% if permisos.resultados %}
+                    <a href="#resultados" class="tarjeta-opcion">
+                        <div class="icono-opcion">
+                            <svg viewBox="0 0 80 80" aria-hidden="true">
+                                <rect x="14" y="46" width="12" height="16" rx="2.5" fill="#1D569E"/>
+                                <rect x="33" y="38" width="12" height="24" rx="2.5" fill="#1D569E"/>
+                                <rect x="52" y="28" width="12" height="34" rx="2.5" fill="#1D569E"/>
+                                <path d="M16 36 Q36 33 56 17" fill="none" stroke="#F8C300" stroke-width="4.5" stroke-linecap="round"/>
+                                <path d="M47 16 L58 15 L56 26" fill="none" stroke="#F8C300" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <span class="linea-divisoria" aria-hidden="true"></span>
+                        <div class="texto-opcion">
+                            <h2>RESULTADOS</h2>
+                            <p>Consultar progreso de aprendizaje</p>
+                        </div>
+                    </a>
+                {% endif %}
+
+                {% if permisos.administradores %}
+                    <a href="{{ url_for('admin.gestionar_administradores') }}" class="tarjeta-opcion">
+                        <div class="icono-opcion">
+                            <svg viewBox="0 0 80 80" aria-hidden="true">
+                                <circle cx="34" cy="25" r="11" fill="#08428C"/>
+                                <path d="M14 58 C14 43, 54 43, 54 58 Z" fill="#08428C"/>
+                                <circle cx="54" cy="52" r="11" fill="#F8C300" stroke="#081C38" stroke-width="3"/>
+                                <circle cx="54" cy="52" r="4" fill="#FFFFFF" stroke="#081C38" stroke-width="2.5"/>
+                                <line x1="54" y1="38" x2="54" y2="41" stroke="#081C38" stroke-width="3.5" stroke-linecap="round"/>
+                                <line x1="54" y1="63" x2="54" y2="66" stroke="#081C38" stroke-width="3.5" stroke-linecap="round"/>
+                                <line x1="40" y1="52" x2="43" y2="52" stroke="#081C38" stroke-width="3.5" stroke-linecap="round"/>
+                                <line x1="65" y1="52" x2="68" y2="52" stroke="#081C38" stroke-width="3.5" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <span class="linea-divisoria" aria-hidden="true"></span>
+                        <div class="texto-opcion">
+                            <h2>ADMINISTRADORES</h2>
+                            <p>Gestionar cuentas</p>
+                        </div>
+                    </a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </main>
+
+    <!-- Onda decorativa inferior -->
+    <div class="onda-inferior" aria-hidden="true">
+        <svg viewBox="0 0 1440 120" preserveAspectRatio="none">
+            <path d="M0,40 C360,115 980,5 1440,55 L1440,120 L0,120 Z" fill="#F8C300"/>
+            <path d="M0,55 C380,125 980,25 1440,70 L1440,120 L0,120 Z" fill="#081C38"/>
+        </svg>
+    </div>
+</body>
+</html>
