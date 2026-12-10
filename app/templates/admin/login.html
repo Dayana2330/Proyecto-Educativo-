@@ -57,6 +57,7 @@
             {% endwith %}
 
             <form action="{{ url_for('auth.login_admin') }}" method="POST" class="formulario-login" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="grupo-campo">
                     <label for="correo">Correo electrónico</label>
                     <div class="input-con-icono">

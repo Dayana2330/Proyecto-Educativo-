@@ -63,7 +63,7 @@
 
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
-                <div class="contenedor-alertas">
+                <div class="contenedor-alertas" aria-live="polite">
                     {% for category, message in messages %}
                         <div class="alerta alerta-{{ category }}" role="alert">
                             {{ message }}
@@ -78,6 +78,7 @@
             <h2 id="titulo-registrar" class="titulo-tarjeta">Registrar Nuevo Estudiante</h2>
 
             <form action="{{ url_for('admin.gestionar_estudiantes') }}" method="POST" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="grid-registro">
                     <!-- Columna Izquierda: Datos del estudiante y acudiente -->
                     <div class="columna-datos">
@@ -216,6 +217,7 @@
 
                                         <div class="acciones-estudiante">
                                             <form action="{{ url_for('admin.cambiar_estado_estudiante', estudiante_id=est.id) }}" method="POST" class="form-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                                 <input type="hidden" name="q" value="{{ busqueda }}">
                                                 <button type="submit" class="btn-accion {{ 'btn-deshabilitar' if est.activo else 'btn-habilitar' }}">
                                                     {{ 'Deshabilitar' if est.activo else 'Habilitar' }}
@@ -257,6 +259,7 @@
         <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-est">
             <h3 id="titulo-modal-est">Editar Estudiante y Accesibilidad</h3>
             <form id="form-editar-estudiante" method="POST" class="form-modal">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="q" value="{{ busqueda }}">
 
                 <div class="grupo-campo">

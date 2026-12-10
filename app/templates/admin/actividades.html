@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Actividades - Aprende Jugando</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_estudiantes.css') }}">
+</head>
+<body>
+    <header class="barra-superior">
+        <div class="bloque-izquierdo">
+            <a href="{{ url_for('admin.panel') }}" class="btn-volver">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                <span>Volver al panel</span>
+            </a>
+        </div>
+        <div class="marca-header">
+            <svg class="logo-libro" viewBox="0 0 64 64" aria-hidden="true">
+                <line x1="22" y1="12" x2="19" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="30" y1="10" x2="30" y2="4" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="38" y1="12" x2="41" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <path d="M10 20 C18 18, 26 20, 32 24 L32 50 C26 46, 18 44, 10 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M54 20 C46 18, 38 20, 32 24 L32 50 C38 46, 46 44, 54 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+            </svg>
+            <div class="titulos-marca">
+                <span class="titulo-app">Aprende Jugando</span>
+                <span class="etiqueta-panel">Panel Administrativo</span>
+            </div>
+        </div>
+        <div class="bloque-derecho">
+            <span class="separador-vertical" aria-hidden="true"></span>
+            <div class="perfil-admin" title="{{ session.get('admin_nombre', 'Administrador') }}">
+                <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                    <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                </svg>
+                <span>{{ session.get('admin_nombre', 'Administrador').split(' ')[0] }}</span>
+            </div>
+            <a href="{{ url_for('auth.logout_admin') }}" class="btn-cerrar-sesion">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                </svg>
+                <span>Cerrar sesión</span>
+            </a>
+        </div>
+    </header>
+
+    <main class="contenedor-principal">
+        <div class="encabezado-seccion">
+            <h1>Gestión de Actividades</h1>
+            <p>Crea, edita y habilita actividades asociadas a un módulo y nivel</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="contenedor-alertas" aria-live="polite">
+                    {% for category, message in messages %}
+                        <div class="alerta alerta-{{ category }}" role="alert">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <section class="tarjeta-bloque" aria-labelledby="titulo-registrar">
+            <h2 id="titulo-registrar" class="titulo-tarjeta">Registrar Nueva Actividad</h2>
+            <form action="{{ url_for('admin.gestionar_actividades') }}" method="POST" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="grid-registro">
+                    <div class="columna-datos">
+                        <div class="grupo-campo">
+                            <label for="modulo_id">Módulo</label>
+                            <select id="modulo_id" name="modulo_id" class="input-simple" required>
+                                <option value="">Selecciona un módulo</option>
+                                {% for modulo in modulos %}
+                                    <option value="{{ modulo.id }}" {% if datos_form.get('modulo_id')|string == modulo.id|string %}selected{% endif %}>
+                                        {{ modulo.nombre }}{% if not modulo.activo %} (inactivo){% endif %}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="grupo-campo">
+                            <label for="nivel">Nivel (1 a 10)</label>
+                            <input type="number" id="nivel" name="nivel" min="1" max="10" class="input-simple"
+                                   value="{{ datos_form.get('nivel', '') }}" required>
+                        </div>
+                        <div class="grupo-campo">
+                            <label for="titulo">Título de la actividad</label>
+                            <input type="text" id="titulo" name="titulo" class="input-simple"
+                                   placeholder="Ej. Suma básica nivel 1"
+                                   value="{{ datos_form.get('titulo', '') }}" required>
+                        </div>
+                        <div class="grupo-campo">
+                            <label for="instruccion_audio">Instrucción de audio</label>
+                            <input type="text" id="instruccion_audio" name="instruccion_audio" class="input-simple"
+                                   placeholder="Ej. Escucha y elige la respuesta correcta"
+                                   value="{{ datos_form.get('instruccion_audio', '') }}" required>
+                        </div>
+                        <div class="grupo-campo">
+                            <label for="preguntas_json">Preguntas (JSON)</label>
+                            <textarea id="preguntas_json" name="preguntas_json" class="input-simple" rows="6" required
+                                      placeholder='[{"pregunta":"2 + 2 = ?","opciones":["3","4"],"respuesta":"4"}]'>{{ datos_form.get('preguntas_json', '') }}</textarea>
+                            <small>Formato: lista JSON de preguntas.</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="contenedor-boton-principal">
+                    <button type="submit" class="btn-amarillo">Registrar actividad</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="tarjeta-bloque" aria-labelledby="titulo-registrados">
+            <h2 id="titulo-registrados" class="titulo-tarjeta">Actividades Registradas</h2>
+            <div class="grid-registrados">
+                <form action="{{ url_for('admin.gestionar_actividades') }}" method="GET" class="columna-busqueda">
+                    <input type="hidden" name="ver" value="1">
+                    <div class="input-con-icono">
+                        <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                        <input type="text" name="q" value="{{ busqueda }}" placeholder="Buscar por actividad o módulo...">
+                    </div>
+                    <button type="submit" class="btn-amarillo">Visualizar registros</button>
+                </form>
+
+                <div class="columna-lista-estudiantes">
+                    {% if mostrar_lista %}
+                        {% if actividades %}
+                            <div class="lista-estudiantes">
+                                {% for act in actividades %}
+                                    <article class="tarjeta-estudiante">
+                                        <div class="cabecera-estudiante">
+                                            <div>
+                                                <strong>{{ act.titulo }}</strong>
+                                                <p>Módulo: {{ act.modulo.nombre }} · Nivel {{ act.nivel }}</p>
+                                                <small>{{ act.instruccion_audio }}</small>
+                                            </div>
+                                            <span class="badge-estado {{ 'activo' if act.activo else 'inactivo' }}">
+                                                {{ 'Activa' if act.activo else 'Inactiva' }}
+                                            </span>
+                                        </div>
+                                        <div class="acciones-estudiante">
+                                            <form action="{{ url_for('admin.cambiar_estado_actividad', actividad_id=act.id) }}" method="POST" class="form-inline">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="q" value="{{ busqueda }}">
+                                                <button type="submit" class="btn-accion {{ 'btn-deshabilitar' if act.activo else 'btn-habilitar' }}">
+                                                    {{ 'Deshabilitar' if act.activo else 'Habilitar' }}
+                                                </button>
+                                            </form>
+                                            <button type="button" class="btn-accion btn-editar-perfil btn-editar-actividad"
+                                                    data-id="{{ act.id }}"
+                                                    data-modulo-id="{{ act.modulo_id }}"
+                                                    data-nivel="{{ act.nivel }}"
+                                                    data-titulo="{{ act.titulo|e }}"
+                                                    data-instruccion="{{ act.instruccion_audio|e }}"
+                                                    data-preguntas='{{ act.preguntas|tojson }}'>
+                                                Editar
+                                            </button>
+                                        </div>
+                                    </article>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="estado-vacio"><p>No se encontraron actividades con "{{ busqueda }}".</p></div>
+                        {% endif %}
+                    {% else %}
+                        <div class="estado-vacio"><p>Escribe un nombre o presiona <strong>"Visualizar registros"</strong> para consultar las actividades.</p></div>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="modal-actividad" class="modal-fondo" hidden>
+        <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-actividad">
+            <h3 id="titulo-modal-actividad">Editar actividad</h3>
+            <form id="form-editar-actividad" method="POST" class="form-modal">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="q" value="{{ busqueda }}">
+                <div class="grupo-campo">
+                    <label for="edit_modulo_id">Módulo</label>
+                    <select id="edit_modulo_id" name="modulo_id" class="input-simple" required>
+                        {% for modulo in modulos %}
+                            <option value="{{ modulo.id }}">{{ modulo.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="grupo-campo">
+                    <label for="edit_nivel">Nivel (1 a 10)</label>
+                    <input type="number" id="edit_nivel" name="nivel" min="1" max="10" class="input-simple" required>
+                </div>
+                <div class="grupo-campo">
+                    <label for="edit_titulo">Título</label>
+                    <input type="text" id="edit_titulo" name="titulo" class="input-simple" required>
+                </div>
+                <div class="grupo-campo">
+                    <label for="edit_instruccion">Instrucción de audio</label>
+                    <input type="text" id="edit_instruccion" name="instruccion_audio" class="input-simple" required>
+                </div>
+                <div class="grupo-campo">
+                    <label for="edit_preguntas">Preguntas (JSON)</label>
+                    <textarea id="edit_preguntas" name="preguntas_json" class="input-simple" rows="6" required></textarea>
+                </div>
+                <div class="botones-modal">
+                    <button type="button" id="btn-cerrar-modal-actividad" class="btn-accion btn-deshabilitar">Cancelar</button>
+                    <button type="submit" class="btn-accion btn-editar-perfil">Guardar cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const modal = document.getElementById('modal-actividad');
+        const form = document.getElementById('form-editar-actividad');
+        document.querySelectorAll('.btn-editar-actividad').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                form.action = `/admin/actividades/${btn.dataset.id}/editar`;
+                document.getElementById('edit_modulo_id').value = btn.dataset.moduloId || '';
+                document.getElementById('edit_nivel').value = btn.dataset.nivel || '';
+                document.getElementById('edit_titulo').value = btn.dataset.titulo || '';
+                document.getElementById('edit_instruccion').value = btn.dataset.instruccion || '';
+                try {
+                    const preguntas = JSON.parse(btn.dataset.preguntas || '[]');
+                    document.getElementById('edit_preguntas').value = JSON.stringify(preguntas, null, 2);
+                } catch (e) {
+                    document.getElementById('edit_preguntas').value = btn.dataset.preguntas || '[]';
+                }
+                modal.hidden = false;
+            });
+        });
+        document.getElementById('btn-cerrar-modal-actividad').addEventListener('click', () => { modal.hidden = true; });
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+    </script>
+</body>
+</html>

@@ -1,194 +1,313 @@
-// Configuración global de accesibilidad (valores por defecto según el SRS)
-const ConfigAudio = {
-    volumen: 0.5,      // 50% (rango 0.0 a 1.0)
-    velocidad: 1.0,    // 1x (rango 0.5x a 2.0x)
-    tamanoTexto: 0,    // 0: normal, 1: grande, 2: extra
-    ultimoTextoLeido: "Bienvenido a Aprende jugando. Presiona la barra espaciadora para hablar, o elige Niño o Administrador."
+/**
+ * Accesibilidad de audio y lectura (RF01, RF02, RF03).
+ * - Lectura por voz (Web Speech API)
+ * - Control de volumen, velocidad y tamaño de texto
+ * - Persistencia local de preferencias
+ */
+const STORAGE_KEY = "aj_preferencias_accesibilidad";
+
+const TEXTO_CLASES = ["texto-normal", "texto-grande", "texto-extra"];
+const TEXTO_NOMBRES = ["normal", "grande", "extra grande"];
+
+const LIMITES = {
+  volumenMin: 0.25,
+  volumenMax: 1,
+  volumenPaso: 0.25,
+  velocidadMin: 0.5,
+  velocidadMax: 2,
 };
 
-const clasesTexto = ['texto-normal', 'texto-grande', 'texto-extra'];
-const nombresTamano = ['normal', 'grande', 'extra grande'];
+const VELOCIDADES = {
+  lenta: { valor: 0.7, etiqueta: "lenta" },
+  normal: { valor: 1.0, etiqueta: "normal" },
+  rapida: { valor: 1.5, etiqueta: "rapida" },
+};
 
-// Función principal para hablar en voz alta (RF02)
-function hablar(texto, guardarComoUltimo = true, callbackAlTerminar = null) {
-    if (!('speechSynthesis' in window)) {
-        console.warn("Este navegador no soporta síntesis de voz.");
-        if (callbackAlTerminar) callbackAlTerminar();
-        return;
-    }
+const ConfigAudio = {
+  volumen: 0.5,
+  velocidad: 1.0,
+  tamanoTexto: 0,
+  ultimoTextoLeido:
+    "Bienvenido a Aprende Jugando. Presiona la barra espaciadora para hablar, o elige Niño o Administrador.",
+};
 
-    // Detener cualquier audio anterior para que no se superpongan (RF02 / RF04)
-    window.speechSynthesis.cancel();
+const EstadoAudio = {
+  descripcionEnCurso: false,
+  vozToken: 0,
+};
 
-    if (!texto || texto.trim() === "") {
-        if (callbackAlTerminar) callbackAlTerminar();
-        return;
-    }
-
-    if (guardarComoUltimo) {
-        ConfigAudio.ultimoTextoLeido = texto;
-    }
-
-    // Actualizar región aria-live para lectores de pantalla (RF01)
-    const anunciador = document.getElementById('anunciador-aria');
-    if (anunciador) {
-        anunciador.textContent = texto;
-    }
-
-    const mensaje = new SpeechSynthesisUtterance(texto);
-    mensaje.lang = 'es-ES';
-    mensaje.volume = ConfigAudio.volumen;
-    mensaje.rate = ConfigAudio.velocidad;
-
-    if (callbackAlTerminar) {
-        mensaje.onend = callbackAlTerminar;
-        mensaje.onerror = callbackAlTerminar;
-    }
-
-    window.speechSynthesis.speak(mensaje);
+function clamp(valor, minimo, maximo) {
+  return Math.min(maximo, Math.max(minimo, valor));
 }
 
-// --- FUNCIONES DE CONTROL DE VOLUMEN Y VELOCIDAD (RF03) ---
-
-function subirVolumen() {
-    if (ConfigAudio.volumen >= 1.0) {
-        hablar("El volumen ya está al máximo, 100 por ciento.");
-        return;
-    }
-    ConfigAudio.volumen = Math.min(1.0, Math.round((ConfigAudio.volumen + 0.25) * 100) / 100);
-    actualizarTextoBotonVolumen();
-    hablar(`Volumen subido al ${Math.round(ConfigAudio.volumen * 100)} por ciento.`);
+function redondear(valor) {
+  return Math.round(valor * 100) / 100;
 }
 
-function bajarVolumen() {
-    if (ConfigAudio.volumen <= 0.25) {
-        hablar("El volumen ya está en el mínimo audible, 25 por ciento.");
-        return;
+function guardarPreferencias() {
+  const preferencias = {
+    volumen: ConfigAudio.volumen,
+    velocidad: ConfigAudio.velocidad,
+    tamanoTexto: ConfigAudio.tamanoTexto,
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(preferencias));
+}
+
+function cargarPreferencias() {
+  try {
+    const guardadas = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (!guardadas) return;
+
+    if (typeof guardadas.volumen === "number") {
+      ConfigAudio.volumen = clamp(redondear(guardadas.volumen), LIMITES.volumenMin, LIMITES.volumenMax);
     }
-    ConfigAudio.volumen = Math.max(0.25, Math.round((ConfigAudio.volumen - 0.25) * 100) / 100);
-    actualizarTextoBotonVolumen();
-    hablar(`Volumen bajado al ${Math.round(ConfigAudio.volumen * 100)} por ciento.`);
+    if (typeof guardadas.velocidad === "number") {
+      ConfigAudio.velocidad = clamp(redondear(guardadas.velocidad), LIMITES.velocidadMin, LIMITES.velocidadMax);
+    }
+    if (typeof guardadas.tamanoTexto === "number") {
+      ConfigAudio.tamanoTexto = clamp(Math.round(guardadas.tamanoTexto), 0, TEXTO_CLASES.length - 1);
+    }
+  } catch (_error) {
+    // Si hay datos corruptos, se usan valores por defecto.
+  }
+}
+
+function anunciar(texto) {
+  const anunciador = document.getElementById("anunciador-aria");
+  if (anunciador) {
+    anunciador.textContent = texto;
+  }
+}
+
+function hablar(texto, guardarComoUltimo = true, callbackAlTerminar = null, opciones = {}) {
+  if (!("speechSynthesis" in window)) {
+    if (callbackAlTerminar) callbackAlTerminar();
+    return;
+  }
+
+  // Cualquier voz nueva interrumpe la anterior para evitar superposición.
+  window.speechSynthesis.cancel();
+  const tokenActual = ++EstadoAudio.vozToken;
+  EstadoAudio.descripcionEnCurso = Boolean(opciones.esDescripcion);
+
+  const mensajeTexto = (texto || "").trim();
+  if (!mensajeTexto) {
+    EstadoAudio.descripcionEnCurso = false;
+    if (callbackAlTerminar) callbackAlTerminar();
+    return;
+  }
+
+  if (guardarComoUltimo) {
+    ConfigAudio.ultimoTextoLeido = mensajeTexto;
+  }
+
+  anunciar(mensajeTexto);
+
+  const mensaje = new SpeechSynthesisUtterance(mensajeTexto);
+  mensaje.lang = "es-ES";
+  mensaje.volume = ConfigAudio.volumen;
+  mensaje.rate = ConfigAudio.velocidad;
+
+  const finalizar = () => {
+    // Ignora callbacks viejos si ya se inició otra locución.
+    if (tokenActual !== EstadoAudio.vozToken) return;
+    if (opciones.esDescripcion) {
+      EstadoAudio.descripcionEnCurso = false;
+    }
+    if (callbackAlTerminar) callbackAlTerminar();
+  };
+
+  mensaje.onend = finalizar;
+  mensaje.onerror = finalizar;
+
+  window.speechSynthesis.speak(mensaje);
+}
+
+function porcentajeVolumen() {
+  return Math.round(ConfigAudio.volumen * 100);
 }
 
 function actualizarTextoBotonVolumen() {
-    const btnVolumen = document.getElementById('btn-volumen');
-    if (btnVolumen) {
-        const porcentaje = Math.round(ConfigAudio.volumen * 100);
-        btnVolumen.setAttribute('data-descripcion', `Control de volumen. Volumen actual al ${porcentaje} por ciento.`);
-    }
+  const btnVolumen = document.getElementById("btn-volumen");
+  if (btnVolumen) {
+    btnVolumen.setAttribute(
+      "data-descripcion",
+      `Control de volumen. Volumen actual al ${porcentajeVolumen()} por ciento.`
+    );
+  }
+}
+
+function actualizarTextoBotonVelocidad() {
+  const btnVelocidad = document.getElementById("btn-velocidad");
+  if (!btnVelocidad) return;
+
+  const actual = Object.values(VELOCIDADES).find((item) => item.valor === ConfigAudio.velocidad);
+  const etiqueta = actual ? actual.etiqueta : "normal";
+  btnVelocidad.setAttribute(
+    "data-descripcion",
+    `Control de velocidad de voz. Velocidad actual ${etiqueta}.`
+  );
+}
+
+function subirVolumen() {
+  if (ConfigAudio.volumen >= LIMITES.volumenMax) {
+    hablar("El volumen ya está al máximo, 100 por ciento.");
+    return;
+  }
+  ConfigAudio.volumen = clamp(redondear(ConfigAudio.volumen + LIMITES.volumenPaso), LIMITES.volumenMin, LIMITES.volumenMax);
+  actualizarTextoBotonVolumen();
+  guardarPreferencias();
+  hablar(`Volumen subido al ${porcentajeVolumen()} por ciento.`);
+}
+
+function bajarVolumen() {
+  if (ConfigAudio.volumen <= LIMITES.volumenMin) {
+    hablar("El volumen ya está en el mínimo audible, 25 por ciento.");
+    return;
+  }
+  ConfigAudio.volumen = clamp(redondear(ConfigAudio.volumen - LIMITES.volumenPaso), LIMITES.volumenMin, LIMITES.volumenMax);
+  actualizarTextoBotonVolumen();
+  guardarPreferencias();
+  hablar(`Volumen bajado al ${porcentajeVolumen()} por ciento.`);
 }
 
 function establecerVelocidad(modo) {
-    const btnVelocidad = document.getElementById('btn-velocidad');
-    let etiqueta = "normal";
-
-    if (modo === 'rapida') {
-        ConfigAudio.velocidad = 1.5;
-        etiqueta = "rápida";
-    } else if (modo === 'lenta') {
-        ConfigAudio.velocidad = 0.7;
-        etiqueta = "lenta";
-    } else {
-        ConfigAudio.velocidad = 1.0;
-        etiqueta = "normal";
-    }
-
-    if (btnVelocidad) {
-        btnVelocidad.setAttribute('data-descripcion', `Control de velocidad de voz. Velocidad actual ${etiqueta}.`);
-    }
-    hablar(`Audiodescripción ${etiqueta} activada.`);
+  const seleccion = VELOCIDADES[modo] || VELOCIDADES.normal;
+  ConfigAudio.velocidad = seleccion.valor;
+  actualizarTextoBotonVelocidad();
+  guardarPreferencias();
+  hablar(`Audiodescripción ${seleccion.etiqueta} activada.`);
 }
 
-// --- FUNCIONES DE TAMAÑO DE TEXTO (RF01 / RNF12) ---
-
 function aplicarClaseTamano() {
-    document.body.classList.remove(...clasesTexto);
-    document.body.classList.add(clasesTexto[ConfigAudio.tamanoTexto]);
+  document.body.classList.remove(...TEXTO_CLASES);
+  document.body.classList.add(TEXTO_CLASES[ConfigAudio.tamanoTexto]);
 
-    const btnTamano = document.getElementById('btn-tamano-texto');
-    const nombre = nombresTamano[ConfigAudio.tamanoTexto];
-    if (btnTamano) {
-        btnTamano.setAttribute('data-descripcion', `Cambiar tamaño del texto. Tamaño actual ${nombre}.`);
-    }
-    return nombre;
+  const btnTamano = document.getElementById("btn-tamano-texto");
+  const nombre = TEXTO_NOMBRES[ConfigAudio.tamanoTexto];
+  if (btnTamano) {
+    btnTamano.setAttribute("data-descripcion", `Cambiar tamaño del texto. Tamaño actual ${nombre}.`);
+  }
+  return nombre;
 }
 
 function aumentarTamanoTexto() {
-    if (ConfigAudio.tamanoTexto >= clasesTexto.length - 1) {
-        hablar("La letra ya está en el tamaño más grande.");
-        return;
-    }
-    ConfigAudio.tamanoTexto++;
-    const nombre = aplicarClaseTamano();
-    hablar(`Letra aumentada a tamaño ${nombre}.`);
+  if (ConfigAudio.tamanoTexto >= TEXTO_CLASES.length - 1) {
+    hablar("La letra ya está en el tamaño más grande.");
+    return;
+  }
+  ConfigAudio.tamanoTexto += 1;
+  const nombre = aplicarClaseTamano();
+  guardarPreferencias();
+  hablar(`Letra aumentada a tamaño ${nombre}.`);
 }
 
 function disminuirTamanoTexto() {
-    if (ConfigAudio.tamanoTexto <= 0) {
-        hablar("La letra ya está en el tamaño normal.");
-        return;
-    }
-    ConfigAudio.tamanoTexto--;
-    const nombre = aplicarClaseTamano();
-    hablar(`Letra reducida a tamaño ${nombre}.`);
+  if (ConfigAudio.tamanoTexto <= 0) {
+    hablar("La letra ya está en el tamaño normal.");
+    return;
+  }
+  ConfigAudio.tamanoTexto -= 1;
+  const nombre = aplicarClaseTamano();
+  guardarPreferencias();
+  hablar(`Letra reducida a tamaño ${nombre}.`);
 }
 
 function restablecerTamanoTexto() {
-    ConfigAudio.tamanoTexto = 0;
-    const nombre = aplicarClaseTamano();
-    hablar(`Letra en tamaño ${nombre}.`);
+  ConfigAudio.tamanoTexto = 0;
+  const nombre = aplicarClaseTamano();
+  guardarPreferencias();
+  hablar(`Letra en tamaño ${nombre}.`);
 }
 
-// --- EVENTOS DEL DOM ---
+function obtenerDescripcionElemento(elemento) {
+  return (elemento.getAttribute("data-descripcion") || elemento.getAttribute("aria-label") || "").trim();
+}
 
-document.addEventListener('DOMContentLoaded', () => {
-    // 1. Lectura al pasar el mouse o enfocar con teclado (RF01 / RF04)
-    const elementosDescriptivos = document.querySelectorAll('[data-descripcion]');
-    elementosDescriptivos.forEach(elemento => {
-        elemento.addEventListener('mouseenter', () => {
-            const desc = elemento.getAttribute('data-descripcion');
-            hablar(desc);
-        });
+function describirPantalla() {
+  const contenedor = document.querySelector("main [data-descripcion-pantalla]") || document.querySelector("main");
+  const descripcionPersonalizada = contenedor ? contenedor.getAttribute("data-descripcion-pantalla") : "";
 
-        elemento.addEventListener('focus', () => {
-            const desc = elemento.getAttribute('data-descripcion');
-            hablar(desc);
-        });
+  if (descripcionPersonalizada) {
+    hablar(descripcionPersonalizada, true, null, { esDescripcion: true });
+    return;
+  }
+
+  const partes = [];
+  const titulo = document.querySelector("main h1, main h2");
+  if (titulo) {
+    partes.push(`Estás en: ${titulo.textContent.trim()}.`);
+  }
+
+  const descripciones = Array.from(document.querySelectorAll("main [data-descripcion]"))
+    .map(obtenerDescripcionElemento)
+    .filter(Boolean);
+
+  const unicas = [...new Set(descripciones)].slice(0, 8);
+  if (unicas.length > 0) {
+    partes.push(unicas.join(" "));
+  } else {
+    partes.push("Usa la barra inferior para ajustar volumen, velocidad, tamaño de texto o activar comandos de voz.");
+  }
+
+  hablar(partes.join(" "), true, null, { esDescripcion: true });
+}
+
+function leerElementoPorFoco(elemento) {
+  // Evita superposición: durante la descripción de pantalla no se leen elementos por mouse/foco.
+  if (EstadoAudio.descripcionEnCurso) return;
+  const texto = obtenerDescripcionElemento(elemento);
+  if (!texto) return;
+  hablar(texto);
+}
+
+function configurarLecturaPorFoco() {
+  const elementos = document.querySelectorAll("[data-descripcion]");
+  elementos.forEach((elemento) => {
+    elemento.addEventListener("mouseenter", () => leerElementoPorFoco(elemento));
+    elemento.addEventListener("focus", () => leerElementoPorFoco(elemento));
+  });
+}
+
+function configurarControles() {
+  const btnVolumen = document.getElementById("btn-volumen");
+  if (btnVolumen) {
+    btnVolumen.addEventListener("click", () => {
+      ConfigAudio.volumen = ConfigAudio.volumen >= LIMITES.volumenMax
+        ? LIMITES.volumenMin
+        : clamp(redondear(ConfigAudio.volumen + LIMITES.volumenPaso), LIMITES.volumenMin, LIMITES.volumenMax);
+      actualizarTextoBotonVolumen();
+      guardarPreferencias();
+      hablar(`Volumen al ${porcentajeVolumen()} por ciento.`);
     });
+  }
 
-    // 2. Botón Volumen (clic cíclico)
-    const btnVolumen = document.getElementById('btn-volumen');
-    if (btnVolumen) {
-        btnVolumen.addEventListener('click', () => {
-            if (ConfigAudio.volumen >= 1.0) {
-                ConfigAudio.volumen = 0.25;
-            } else {
-                ConfigAudio.volumen = Math.round((ConfigAudio.volumen + 0.25) * 100) / 100;
-            }
-            actualizarTextoBotonVolumen();
-            hablar(`Volumen al ${Math.round(ConfigAudio.volumen * 100)} por ciento.`);
-        });
-    }
+  const btnVelocidad = document.getElementById("btn-velocidad");
+  if (btnVelocidad) {
+    const modos = ["normal", "rapida", "lenta"];
+    let indiceModo = Math.max(0, modos.findIndex((modo) => VELOCIDADES[modo].valor === ConfigAudio.velocidad));
+    btnVelocidad.addEventListener("click", () => {
+      indiceModo = (indiceModo + 1) % modos.length;
+      establecerVelocidad(modos[indiceModo]);
+    });
+  }
 
-    // 3. Botón Velocidad de voz (clic cíclico: Normal -> Rápida -> Lenta)
-    const btnVelocidad = document.getElementById('btn-velocidad');
-    if (btnVelocidad) {
-        const modos = ['normal', 'rapida', 'lenta'];
-        let indiceModo = 0;
+  const btnTamano = document.getElementById("btn-tamano-texto");
+  if (btnTamano) {
+    btnTamano.addEventListener("click", () => {
+      ConfigAudio.tamanoTexto = (ConfigAudio.tamanoTexto + 1) % TEXTO_CLASES.length;
+      const nombre = aplicarClaseTamano();
+      guardarPreferencias();
+      hablar(`Tamaño de texto ${nombre}.`);
+    });
+  }
+}
 
-        btnVelocidad.addEventListener('click', () => {
-            indiceModo = (indiceModo + 1) % modos.length;
-            establecerVelocidad(modos[indiceModo]);
-        });
-    }
-
-    // 4. Botón Tamaño del texto (clic cíclico: Normal -> Grande -> Extra grande)
-    const btnTamano = document.getElementById('btn-tamano-texto');
-    if (btnTamano) {
-        btnTamano.addEventListener('click', () => {
-            ConfigAudio.tamanoTexto = (ConfigAudio.tamanoTexto + 1) % clasesTexto.length;
-            const nombre = aplicarClaseTamano();
-            hablar(`Tamaño de texto ${nombre}.`);
-        });
-    }
+document.addEventListener("DOMContentLoaded", () => {
+  cargarPreferencias();
+  aplicarClaseTamano();
+  actualizarTextoBotonVolumen();
+  actualizarTextoBotonVelocidad();
+  configurarLecturaPorFoco();
+  configurarControles();
 });

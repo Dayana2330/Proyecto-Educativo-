@@ -42,6 +42,27 @@ body {
     border: 0;
 }
 
+/* Enlace para saltar al contenido (visible solo con teclado) */
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    background: var(--color-amarillo);
+    color: var(--color-texto-oscuro);
+    padding: 0.75rem 1rem;
+    border-radius: 0 0 10px 0;
+    font-weight: 700;
+    z-index: 1000;
+    text-decoration: none;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+    left: 0;
+    outline: 4px solid #00E5FF;
+    outline-offset: 2px;
+}
+
 /* Indicador visual claro al navegar con teclado */
 a:focus-visible, button:focus-visible {
     outline: 5px solid #00E5FF;
@@ -96,3 +117,14 @@ a:focus-visible, button:focus-visible {
     line-height: 1;
     flex-shrink: 0;
 }
+
+.mensaje-flash {
+    padding: 0.9rem 1rem;
+    border-radius: 12px;
+    margin-bottom: 0.75rem;
+    font-size: calc(1.05rem * var(--factor-escala));
+    font-weight: 600;
+}
+.mensaje-flash-error { background: #7A1F1F; border: 2px solid #FFB4B4; color: #FFFFFF; }
+.mensaje-flash-exito, .mensaje-flash-success { background: #1E5B3A; border: 2px solid #A8E6C1; color: #FFFFFF; }
+.mensaje-flash-info, .mensaje-flash-aviso { background: #1D3F6B; border: 2px solid #9CC2FF; color: #FFFFFF; }

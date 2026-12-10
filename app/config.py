@@ -1,12 +1,59 @@
 import os
+from datetime import timedelta
+from pathlib import Path
+
 from dotenv import load_dotenv
 
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Carga las variables de .env sin sobreescribir las del sistema.
+load_dotenv(BASE_DIR / ".env")
+
 
 class Config:
-    SECRET_KEY = os.getenv('SECRET_KEY', 'clave-respaldo-desarrollo')
+    """Configuracion base usada en desarrollo."""
+
+    SECRET_KEY = os.getenv(
+        "SECRET_KEY",
+        "dev-aprende-jugando-cambiar-en-produccion-2026",
+    )
+
+    # PostgreSQL local del proyecto (misma configuracion portable que
+    # plataforma_accesible, pero con su propia base de datos).
     SQLALCHEMY_DATABASE_URI = os.getenv(
-        'DATABASE_URL',
-        'postgresql+psycopg://postgres:postgres@localhost:5432/aprende_jugando_db'
+        "DATABASE_URL",
+        "postgresql+psycopg://postgres@127.0.0.1:5434/aprende_jugando_db",
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+
+    # Sesiones: cookie inaccesible para JavaScript y caducidad deslizante.
+    # En produccion usar HTTPS y activar SESSION_COOKIE_SECURE=1.
+    SESSION_COOKIE_NAME = "aprende_jugando_sesion"
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.getenv(
+        "SESSION_COOKIE_SECURE", "0"
+    ).lower() in {"1", "true", "si", "sí"}
+    PERMANENT_SESSION_LIFETIME = timedelta(
+        minutes=int(os.getenv("SESSION_MINUTOS", "30"))
+    )
+
+    # RF06: umbral de aprobacion para desbloqueo de niveles.
+    UMBRAL_APROBACION = int(os.getenv("UMBRAL_APROBACION", "80"))
+
+    # RF12: se completa en el Paso 8. La clave solo vive en el servidor.
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "10"))
+
+    # Limites definidos en el SRS.
+    VOLUMEN_MIN = 0
+    VOLUMEN_MAX = 100
+    VOLUMEN_DEFAULT = 50
+    VELOCIDAD_MIN = 0.5
+    VELOCIDAD_MAX = 2.0
+    VELOCIDAD_DEFAULT = 1.0
+    NOMBRE_MIN = 3
+    NOMBRE_MAX = 100
+    INTENTOS_ADMIN_MAX = 3
+    BLOQUEO_ADMIN_MINUTOS = 15

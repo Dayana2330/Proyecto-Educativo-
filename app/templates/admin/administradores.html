@@ -63,7 +63,7 @@
 
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
-                <div class="contenedor-alertas">
+                <div class="contenedor-alertas" aria-live="polite">
                     {% for category, message in messages %}
                         <div class="alerta alerta-{{ category }}" role="alert">
                             {{ message }}
@@ -79,6 +79,7 @@
                 <h2 id="titulo-crear">Crear Nuevo Administrador</h2>
 
                 <form action="{{ url_for('admin.gestionar_administradores') }}" method="POST" class="formulario-admin" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="grupo-campo">
                         <label for="nombre_completo">Nombre completo</label>
                         <div class="input-con-icono">
@@ -174,6 +175,7 @@
 
                                         <div class="acciones-registro">
                                             <form action="{{ url_for('admin.cambiar_estado_administrador', admin_id=adm.id) }}" method="POST" class="form-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                                 <input type="hidden" name="q" value="{{ busqueda }}">
                                                 <button type="submit" class="btn-accion {{ 'btn-deshabilitar' if adm.activo else 'btn-habilitar' }}">
                                                     {{ 'Deshabilitar' if adm.activo else 'Habilitar' }}
@@ -233,6 +235,7 @@
             <p id="subtitulo-modal-permisos" class="subtitulo-modal"></p>
 
             <form id="form-permisos" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="q" value="{{ busqueda }}">
 
                 <div class="lista-checks">

@@ -1,60 +1,54 @@
-from flask import Flask
-from sqlalchemy import text
-from app.config import Config
-from app.extensions import db
+from flask import Flask, g, render_template
 
-def create_app():
+from app.config import Config
+from app.extensions import db, migrate
+
+
+def create_app(config_class: type = Config):
     app = Flask(__name__)
-    app.config.from_object(Config)
+    app.config.from_object(config_class)
 
     db.init_app(app)
+    migrate.init_app(app, db)
 
-    from app import models
+    # Importar los modelos permite que Alembic los detecte en las migraciones.
+    from app import models  # noqa: F401
 
     from app.routes.main import main_bp
     from app.routes.auth import auth_bp
     from app.routes.admin import admin_bp
+    from app.routes.estudiante import estudiante_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(estudiante_bp)
 
-    with app.app_context():
-        db.create_all()
-        asegurar_columnas_extra()
-        inicializar_datos_base()
+    # Seguridad: CSRF y usuario actual.
+    from app.seguridad import obtener_csrf_token, proteger_csrf, usuario_actual
+
+    @app.before_request
+    def limpiar_usuario_en_g():
+        g.pop("usuario_actual", None)
+
+    app.before_request(proteger_csrf)
+    app.jinja_env.globals["csrf_token"] = obtener_csrf_token
+
+    @app.context_processor
+    def inyectar_usuario():
+        return {"usuario_actual": usuario_actual()}
+
+    @app.errorhandler(400)
+    def solicitud_invalida(error):
+        return render_template("errors/400.html"), 400
+
+    @app.errorhandler(404)
+    def no_encontrado(error):
+        return render_template("errors/404.html"), 404
+
+    @app.errorhandler(500)
+    def error_interno(error):
+        db.session.rollback()
+        return render_template("errors/500.html"), 500
 
     return app
-
-def asegurar_columnas_extra():
-    db.session.execute(text("ALTER TABLE administradores ADD COLUMN IF NOT EXISTS permisos JSON;"))
-    db.session.execute(text("ALTER TABLE estudiantes ADD COLUMN IF NOT EXISTS tema_contraste VARCHAR(30) DEFAULT 'blanco_negro' NOT NULL;"))
-    db.session.execute(text("ALTER TABLE estudiantes ADD COLUMN IF NOT EXISTS tamano_letra INTEGER DEFAULT 20 NOT NULL;"))
-    db.session.execute(text("ALTER TABLE estudiantes ADD COLUMN IF NOT EXISTS volumen_audio INTEGER DEFAULT 50 NOT NULL;"))
-    db.session.execute(text("ALTER TABLE estudiantes ADD COLUMN IF NOT EXISTS velocidad_audio DOUBLE PRECISION DEFAULT 1.0 NOT NULL;"))
-    db.session.commit()
-
-def inicializar_datos_base():
-    from app.models import Administrador, Modulo
-
-    if not Administrador.query.filter_by(correo='admin@aprendejugando.edu.co').first():
-        admin_inicial = Administrador(
-            nombre_completo='Administrador Principal',
-            correo='admin@aprendejugando.edu.co'
-        )
-        admin_inicial.set_password('Admin1234*')
-        db.session.add(admin_inicial)
-
-    if not Modulo.query.filter_by(nombre='Español').first():
-        db.session.add(Modulo(
-            nombre='Español',
-            descripcion_audio='Módulo de Español. Aprenderemos letras, sonidos y cuentos interactivos.'
-        ))
-
-    if not Modulo.query.filter_by(nombre='Matemáticas').first():
-        db.session.add(Modulo(
-            nombre='Matemáticas',
-            descripcion_audio='Módulo de Matemáticas. Jugaremos con los números, conteo y sumas sencillas.'
-        ))
-
-    db.session.commit()

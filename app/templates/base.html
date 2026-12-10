@@ -8,9 +8,19 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body class="texto-normal">
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
     <div id="anunciador-aria" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
     <main id="contenido-principal" tabindex="-1">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="contenedor-flashes" aria-live="polite" style="max-width: 1000px; margin: 0 auto 1rem auto;">
+              {% for category, message in messages %}
+                <div class="mensaje-flash mensaje-flash-{{ category }}" role="alert">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
         {% block content %}{% endblock %}
     </main>
 

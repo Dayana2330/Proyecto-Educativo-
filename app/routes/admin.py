@@ -1,30 +1,16 @@
 import re
 from functools import wraps
-from flask import Blueprint, render_template, session, redirect, url_for, flash, request, g
+
+from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
 from sqlalchemy import or_
+
 from app.extensions import db
-from app.models import Administrador
+from app.models import Actividad, Administrador, Estudiante, Modulo
+from app.seguridad import normalizar_nombre, rol_requerido
 
-admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
+admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
-def login_admin_requerido(f):
-    @wraps(f)
-    def decorador(*args, **kwargs):
-        admin_id = session.get('admin_id')
-        if not admin_id:
-            flash('Debes iniciar sesión como administrador para acceder.', 'error')
-            return redirect(url_for('auth.login_admin'))
-
-        admin_actual = Administrador.query.get(admin_id)
-        if not admin_actual or not admin_actual.activo:
-            session.pop('admin_id', None)
-            session.pop('admin_nombre', None)
-            flash('Tu cuenta ha sido deshabilitada o no existe.', 'error')
-            return redirect(url_for('auth.login_admin'))
-
-        g.admin_actual = admin_actual
-        return f(*args, **kwargs)
-    return decorador
+login_admin_requerido = rol_requerido("admin")
 
 def permiso_requerido(nombre_permiso):
     def decorador_ext(f):
@@ -173,7 +159,7 @@ def gestionar_estudiantes():
         nombre_acudiente = request.form.get('nombre_acudiente', '').strip()
         autorizacion_datos = 'autorizacion_datos' in request.form
         tema_contraste = request.form.get('tema_contraste', 'blanco_negro')
-        tamano_letra = int(request.form.get('tamano_letra', 20))
+        tamano_letra = int(request.form.get('tamano_letra', 16))
         volumen_audio = int(request.form.get('volumen_audio', 50))
         velocidad_audio = float(request.form.get('velocidad_audio', 1.0))
 
@@ -261,3 +247,221 @@ def editar_estudiante(estudiante_id):
     db.session.commit()
     flash(f'Datos y perfil de accesibilidad de "{est.nombre_completo}" actualizados.', 'exito')
     return redirect(url_for('admin.gestionar_estudiantes', ver=1, q=busqueda))
+
+
+def _nombre_duplicado(modelo, campo, valor, excluir_id=None):
+    valor_norm = normalizar_nombre(valor)
+    for item in modelo.query.all():
+        actual = normalizar_nombre(getattr(item, campo) or "")
+        if actual == valor_norm and item.id != excluir_id:
+            return True
+    return False
+
+
+def _entero_en_rango(valor, minimo, maximo, por_defecto):
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError):
+        return por_defecto
+    return max(minimo, min(maximo, numero))
+
+
+@admin_bp.route('/modulos', methods=['GET', 'POST'])
+@login_admin_requerido
+@permiso_requerido('modulos')
+def gestionar_modulos():
+    datos_form = {}
+
+    if request.method == 'POST':
+        nombre = (request.form.get('nombre') or '').strip()
+        descripcion_audio = (request.form.get('descripcion_audio') or '').strip()
+        datos_form = {'nombre': nombre, 'descripcion_audio': descripcion_audio}
+
+        if not nombre or not descripcion_audio:
+            flash('El nombre y la descripción de audio son obligatorios.', 'error')
+        elif _nombre_duplicado(Modulo, 'nombre', nombre):
+            flash('Ya existe un módulo con ese nombre.', 'error')
+        else:
+            db.session.add(Modulo(nombre=nombre, descripcion_audio=descripcion_audio, activo=True))
+            db.session.commit()
+            flash(f'Módulo "{nombre}" creado correctamente.', 'exito')
+            return redirect(url_for('admin.gestionar_modulos', ver=1))
+
+    busqueda = request.args.get('q', '').strip()
+    ver_registros = request.args.get('ver') == '1' or bool(busqueda)
+    modulos = []
+    if ver_registros:
+        consulta = Modulo.query
+        if busqueda:
+            consulta = consulta.filter(Modulo.nombre.ilike(f'%{busqueda}%'))
+        modulos = consulta.order_by(Modulo.id.desc()).all()
+
+    return render_template(
+        'admin/modulos.html',
+        modulos=modulos,
+        mostrar_lista=ver_registros,
+        busqueda=busqueda,
+        datos_form=datos_form,
+    )
+
+
+@admin_bp.route('/modulos/<int:modulo_id>/estado', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('modulos')
+def cambiar_estado_modulo(modulo_id):
+    modulo = Modulo.query.get_or_404(modulo_id)
+    busqueda = (request.form.get('q') or '').strip()
+    modulo.activo = not modulo.activo
+    db.session.commit()
+    estado = 'habilitado' if modulo.activo else 'deshabilitado'
+    flash(f'El módulo "{modulo.nombre}" ha sido {estado}.', 'exito')
+    return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))
+
+
+@admin_bp.route('/modulos/<int:modulo_id>/editar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('modulos')
+def editar_modulo(modulo_id):
+    modulo = Modulo.query.get_or_404(modulo_id)
+    busqueda = (request.form.get('q') or '').strip()
+    nombre = (request.form.get('nombre') or '').strip()
+    descripcion_audio = (request.form.get('descripcion_audio') or '').strip()
+
+    if not nombre or not descripcion_audio:
+        flash('El nombre y la descripción de audio son obligatorios.', 'error')
+        return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))
+    if _nombre_duplicado(Modulo, 'nombre', nombre, excluir_id=modulo.id):
+        flash('Ya existe otro módulo con ese nombre.', 'error')
+        return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))
+
+    modulo.nombre = nombre
+    modulo.descripcion_audio = descripcion_audio
+    db.session.commit()
+    flash(f'Módulo "{modulo.nombre}" actualizado.', 'exito')
+    return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))
+
+
+def _cargar_preguntas(raw):
+    import json
+
+    if not raw:
+        return None, 'Debes ingresar al menos una pregunta en formato JSON.'
+    try:
+        preguntas = json.loads(raw)
+    except Exception:
+        return None, 'El formato de preguntas no es JSON válido.'
+    if not isinstance(preguntas, list) or not preguntas:
+        return None, 'Las preguntas deben ser una lista JSON con al menos una pregunta.'
+    return preguntas, None
+
+
+@admin_bp.route('/actividades', methods=['GET', 'POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def gestionar_actividades():
+    datos_form = {}
+    modulos = Modulo.query.order_by(Modulo.nombre.asc()).all()
+
+    if request.method == 'POST':
+        modulo_id = request.form.get('modulo_id', type=int)
+        nivel = _entero_en_rango(request.form.get('nivel'), 1, 10, 0)
+        titulo = (request.form.get('titulo') or '').strip()
+        instruccion_audio = (request.form.get('instruccion_audio') or '').strip()
+        preguntas_raw = (request.form.get('preguntas_json') or '').strip()
+        datos_form = {
+            'modulo_id': modulo_id or '',
+            'nivel': request.form.get('nivel', ''),
+            'titulo': titulo,
+            'instruccion_audio': instruccion_audio,
+            'preguntas_json': preguntas_raw,
+        }
+
+        modulo = Modulo.query.get(modulo_id) if modulo_id else None
+        preguntas, error_preguntas = _cargar_preguntas(preguntas_raw)
+
+        if not modulo:
+            flash('Selecciona un módulo válido.', 'error')
+        elif nivel < 1:
+            flash('El nivel debe ser un número entre 1 y 10.', 'error')
+        elif not titulo or not instruccion_audio:
+            flash('El título y la instrucción de audio son obligatorios.', 'error')
+        elif error_preguntas:
+            flash(error_preguntas, 'error')
+        else:
+            db.session.add(Actividad(
+                modulo_id=modulo.id,
+                nivel=nivel,
+                titulo=titulo,
+                instruccion_audio=instruccion_audio,
+                preguntas=preguntas,
+                activo=True,
+            ))
+            db.session.commit()
+            flash(f'Actividad "{titulo}" creada correctamente.', 'exito')
+            return redirect(url_for('admin.gestionar_actividades', ver=1))
+
+    busqueda = request.args.get('q', '').strip()
+    ver_registros = request.args.get('ver') == '1' or bool(busqueda)
+    actividades = []
+    if ver_registros:
+        consulta = Actividad.query.join(Modulo)
+        if busqueda:
+            filtro = f'%{busqueda}%'
+            consulta = consulta.filter(or_(Actividad.titulo.ilike(filtro), Modulo.nombre.ilike(filtro)))
+        actividades = consulta.order_by(Actividad.creado_en.desc()).all()
+
+    return render_template(
+        'admin/actividades.html',
+        actividades=actividades,
+        modulos=modulos,
+        mostrar_lista=ver_registros,
+        busqueda=busqueda,
+        datos_form=datos_form,
+    )
+
+
+@admin_bp.route('/actividades/<int:actividad_id>/estado', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def cambiar_estado_actividad(actividad_id):
+    actividad = Actividad.query.get_or_404(actividad_id)
+    busqueda = (request.form.get('q') or '').strip()
+    actividad.activo = not actividad.activo
+    db.session.commit()
+    estado = 'habilitada' if actividad.activo else 'deshabilitada'
+    flash(f'La actividad "{actividad.titulo}" ha sido {estado}.', 'exito')
+    return redirect(url_for('admin.gestionar_actividades', ver=1, q=busqueda))
+
+
+@admin_bp.route('/actividades/<int:actividad_id>/editar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def editar_actividad(actividad_id):
+    actividad = Actividad.query.get_or_404(actividad_id)
+    busqueda = (request.form.get('q') or '').strip()
+
+    modulo_id = request.form.get('modulo_id', type=int)
+    modulo = Modulo.query.get(modulo_id) if modulo_id else None
+    nivel = _entero_en_rango(request.form.get('nivel'), 1, 10, 0)
+    titulo = (request.form.get('titulo') or '').strip()
+    instruccion_audio = (request.form.get('instruccion_audio') or '').strip()
+    preguntas, error_preguntas = _cargar_preguntas((request.form.get('preguntas_json') or '').strip())
+
+    if not modulo:
+        flash('Selecciona un módulo válido.', 'error')
+    elif nivel < 1:
+        flash('El nivel debe ser un número entre 1 y 10.', 'error')
+    elif not titulo or not instruccion_audio:
+        flash('El título y la instrucción de audio son obligatorios.', 'error')
+    elif error_preguntas:
+        flash(error_preguntas, 'error')
+    else:
+        actividad.modulo_id = modulo.id
+        actividad.nivel = nivel
+        actividad.titulo = titulo
+        actividad.instruccion_audio = instruccion_audio
+        actividad.preguntas = preguntas
+        db.session.commit()
+        flash(f'Actividad "{actividad.titulo}" actualizada.', 'exito')
+
+    return redirect(url_for('admin.gestionar_actividades', ver=1, q=busqueda))

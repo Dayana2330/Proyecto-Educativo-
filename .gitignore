@@ -1,0 +1,21 @@
+# Entorno Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Configuracion local
+.env
+instance/
+
+# Sistema operativo / editores
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Registros
+*.log

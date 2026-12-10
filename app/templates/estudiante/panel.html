@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block title %}Mis módulos - Aprende Jugando{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/inicio.css') }}">
+<style>
+  .acciones-sesion { margin-top: 2rem; display: flex; justify-content: center; }
+  .btn-sesion { border-radius: 16px; padding: 0.8rem 1.2rem; font-size: calc(1rem * var(--factor-escala)); font-weight: 800; cursor: pointer; border: 3px solid var(--color-amarillo); background: transparent; color: #FFFFFF; }
+  .btn-sesion:hover, .btn-sesion:focus-visible { transform: scale(1.03); }
+  .sin-modulos { margin-top: 1.5rem; font-size: calc(1.2rem * var(--factor-escala)); text-align: center; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="contenedor-inicio" aria-labelledby="titulo-modulos"
+         data-descripcion-pantalla="Te encuentras en la pantalla de selección de módulos. En el centro tienes dos botones principales: a la izquierda, Español; a la derecha, Matemáticas. Más abajo, en el centro, está el botón Cerrar sesión. En la parte inferior se encuentra la barra de accesibilidad con cuatro botones de izquierda a derecha: Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
+    <header class="encabezado-inicio">
+        <div class="pildora-titulo" data-descripcion="Hola {{ session.get('nombre', 'estudiante') }}. Bienvenido a tu espacio de aprendizaje.">
+            <h1 id="titulo-modulos">Hola, {{ session.get('nombre', 'estudiante') }}</h1>
+        </div>
+        <p class="subtitulo-inicio" data-descripcion="Selecciona un módulo para comenzar.">
+            Selecciona un módulo
+        </p>
+    </header>
+
+    {% if modulos %}
+    <div class="grid-roles" role="group" aria-label="Módulos disponibles">
+        {% for modulo in modulos %}
+        <a href="{{ url_for('estudiante.ver_modulo', modulo_id=modulo.id) }}" class="tarjeta-rol"
+           data-descripcion="Módulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }}"
+           aria-label="Módulo {{ modulo.nombre }}">
+            <div class="icono-rol" aria-hidden="true">
+                {% set nombre = modulo.nombre|lower %}
+                {% if 'matem' in nombre %}
+                <svg viewBox="0 0 120 120">
+                    <rect x="18" y="18" width="84" height="84" rx="14" fill="none" stroke="#081C38" stroke-width="7"/>
+                    <text x="60" y="58" text-anchor="middle" font-size="34" font-family="Arial" font-weight="700" fill="#081C38">1+2</text>
+                    <text x="60" y="90" text-anchor="middle" font-size="28" font-family="Arial" font-weight="700" fill="#081C38">=3</text>
+                </svg>
+                {% elif 'espa' in nombre or 'lect' in nombre %}
+                <svg viewBox="0 0 120 120">
+                    <path d="M24 28h28c8 0 14 6 14 14v50c-4-4-9-6-14-6H24z" fill="none" stroke="#081C38" stroke-width="7" stroke-linejoin="round"/>
+                    <path d="M96 28H68c-8 0-14 6-14 14v50c4-4 9-6 14-6h28z" fill="none" stroke="#081C38" stroke-width="7" stroke-linejoin="round"/>
+                    <text x="60" y="62" text-anchor="middle" font-size="30" font-family="Arial" font-weight="700" fill="#081C38">A</text>
+                </svg>
+                {% else %}
+                <svg viewBox="0 0 120 120">
+                    <path d="M24 28h28c8 0 14 6 14 14v50c-4-4-9-6-14-6H24z" fill="none" stroke="#081C38" stroke-width="7" stroke-linejoin="round"/>
+                    <path d="M96 28H68c-8 0-14 6-14 14v50c4-4 9-6 14-6h28z" fill="none" stroke="#081C38" stroke-width="7" stroke-linejoin="round"/>
+                    <circle cx="60" cy="60" r="8" fill="#081C38"/>
+                </svg>
+                {% endif %}
+            </div>
+            <span class="etiqueta-rol">{{ modulo.nombre }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="sin-modulos">No hay módulos disponibles por ahora. Pide ayuda a tu docente.</p>
+    {% endif %}
+
+    <div class="acciones-sesion">
+        <form method="POST" action="{{ url_for('auth.logout_estudiante') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-sesion" data-descripcion="Cerrar sesión y volver al inicio.">Cerrar sesión</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

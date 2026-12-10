@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Error interno - Aprende Jugando{% endblock %}
+
+{% block content %}
+<section class="contenedor-inicio" aria-labelledby="titulo-error" style="text-align:center; padding: 48px 24px;">
+  <div class="pildora-titulo" data-descripcion="Ocurrio un error inesperado.">
+    <h1 id="titulo-error">Ocurrio un error inesperado</h1>
+  </div>
+  <p class="subtitulo-inicio" style="margin-top: 24px;">
+    Estamos teniendo un problema en este momento. Intenta de nuevo en unos segundos.
+  </p>
+  <p style="margin-top: 24px;">
+    <a class="tarjeta-rol" href="{{ url_for('main.index') }}" style="display:inline-block; padding:16px 28px; text-decoration:none;" data-descripcion="Volver al inicio.">
+      <span class="etiqueta-rol">Volver al inicio</span>
+    </a>
+  </p>
+</section>
+{% endblock %}

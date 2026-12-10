@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}{{ modulo.nombre }} - Aprende Jugando{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/inicio.css') }}">
+<style>
+  .contenedor-modulo { max-width: 1000px; margin: 2rem auto; width: 100%; }
+  .lista-actividades { display: grid; gap: 1rem; margin-top: 1.5rem; }
+  .actividad-item { border: 3px solid rgba(248,195,0,0.75); border-radius: 18px; padding: 1rem 1.2rem; background: rgba(255,255,255,0.04); display: flex; justify-content: space-between; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .actividad-info h2 { font-size: calc(1.3rem * var(--factor-escala)); margin-bottom: 0.2rem; color: #FFFFFF; }
+  .actividad-info p { margin: 0.15rem 0; font-size: calc(1rem * var(--factor-escala)); }
+  .badge { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; font-weight: 700; font-size: calc(0.9rem * var(--factor-escala)); }
+  .badge-ok { background: #1E5B3A; border: 1px solid #A8E6C1; }
+  .badge-pend { background: #5A4A12; border: 1px solid #F8C300; }
+  .badge-lock { background: #4A4A4A; border: 1px solid #CCCCCC; }
+  .btn-actividad { border-radius: 16px; padding: 0.8rem 1.2rem; font-size: calc(1.05rem * var(--factor-escala)); font-weight: 800; text-decoration: none; border: 3px solid var(--color-amarillo); background: var(--color-amarillo); color: #081C38; display: inline-block; }
+  .btn-actividad.secundario { background: transparent; color: #FFFFFF; }
+  .btn-actividad[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; background: transparent; color: #fff; }
+  .acciones-superiores { margin-top: 1rem; display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; }
+  .estado-vacio { padding: 1rem; border: 2px dashed rgba(255,255,255,0.35); border-radius: 12px; text-align: center; margin-top: 1rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="contenedor-modulo" aria-labelledby="titulo-modulo"
+         data-descripcion-pantalla="Estás en el módulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }}. En la parte superior está el nombre del módulo. Debajo encontrarás el botón Volver a módulos y luego la lista de actividades. Para cada actividad puedes ver su nivel y si está aprobada, pendiente o bloqueada. Si una actividad está disponible, usa el botón Comenzar o Repetir para entrar. Las actividades bloqueadas se desbloquean cuando apruebas el nivel anterior con 80 por ciento o más. En la parte inferior tienes los botones de ajuste: Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
+  <header class="encabezado-inicio">
+    <div class="pildora-titulo" data-descripcion="Módulo {{ modulo.nombre }}.">
+      <h1 id="titulo-modulo">{{ modulo.nombre }}</h1>
+    </div>
+    <p class="subtitulo-inicio" data-descripcion="{{ modulo.descripcion_audio }}">{{ modulo.descripcion_audio }}</p>
+  </header>
+
+  <div class="acciones-superiores">
+    <a class="btn-actividad secundario" href="{{ url_for('estudiante.panel') }}" data-descripcion="Volver a la selección de módulos.">Volver a módulos</a>
+  </div>
+
+  {% if actividades %}
+    <div class="lista-actividades" aria-label="Actividades del módulo">
+      {% for entrada in actividades %}
+        {% set actividad = entrada.actividad %}
+        {% set mejor = entrada.mejor %}
+        <article class="actividad-item">
+          <div class="actividad-info">
+            <h2>{{ actividad.titulo }}</h2>
+            <p>Nivel {{ actividad.nivel }}</p>
+            <p>
+              {% if not entrada.desbloqueada %}
+                <span class="badge badge-lock">Bloqueada</span>
+                <span>Aprueba el nivel anterior para desbloquear.</span>
+              {% elif mejor %}
+                <span class="badge {{ 'badge-ok' if mejor.porcentaje >= 80 else 'badge-pend' }}">{{ mejor.porcentaje|round(0)|int }}%</span>
+                <span>{{ 'Aprobada' if mejor.porcentaje >= 80 else 'Puedes intentarlo otra vez' }}</span>
+              {% else %}
+                <span class="badge badge-pend">Sin intento</span>
+                <span>Lista para comenzar.</span>
+              {% endif %}
+            </p>
+          </div>
+          <div>
+            {% if entrada.desbloqueada %}
+              <a class="btn-actividad"
+                 href="{{ url_for('estudiante.ver_actividad', actividad_id=actividad.id) }}"
+                 data-descripcion="{{ 'Repetir' if mejor else 'Comenzar' }} actividad {{ actividad.titulo }}, nivel {{ actividad.nivel }}.">
+                {{ 'Repetir' if mejor else 'Comenzar' }}
+              </a>
+            {% else %}
+              <span class="btn-actividad" aria-disabled="true" data-descripcion="Actividad bloqueada. {{ actividad.titulo }}.">Bloqueada</span>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="estado-vacio">
+      <p>Este módulo aún no tiene actividades disponibles.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

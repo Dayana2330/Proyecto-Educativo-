@@ -1,59 +1,116 @@
 from datetime import datetime
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session
+
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+
+from app.config import Config
 from app.extensions import db
-from app.models import Administrador
+from app.models import Administrador, Estudiante
+from app.seguridad import cerrar_sesion, destino_seguro, iniciar_sesion, normalizar_nombre, usuario_actual
 
-auth_bp = Blueprint('auth', __name__)
+auth_bp = Blueprint("auth", __name__)
 
-@auth_bp.route('/login-admin', methods=['GET', 'POST'])
+
+# ------------------------------------------------------------------
+# Estudiante (RF05)
+# ------------------------------------------------------------------
+@auth_bp.route("/login-estudiante", methods=["GET", "POST"])
+def login_estudiante():
+    """Ingreso del estudiante por nombre completo (sin contraseña)."""
+    actual = usuario_actual()
+    if actual is not None:
+        if session.get("rol") == "estudiante":
+            return redirect(url_for("estudiante.panel"))
+        # Si había sesión de admin, se cierra para permitir ingreso como estudiante.
+        cerrar_sesion()
+        flash("Se cerró la sesión de administrador para ingresar como estudiante.", "info")
+
+    nombre = ""
+    if request.method == "POST":
+        nombre = " ".join((request.form.get("nombre") or "").split())
+        if len(nombre) < Config.NOMBRE_MIN or len(nombre) > Config.NOMBRE_MAX:
+            flash("Escribe tu nombre completo para ingresar.", "error")
+            return render_template("auth/login_estudiante.html", nombre=nombre), 400
+
+        nombre_buscado = normalizar_nombre(nombre)
+        estudiantes = Estudiante.query.filter_by(activo=True).all()
+        coincidencias = [
+            e for e in estudiantes if normalizar_nombre(e.nombre_completo) == nombre_buscado
+        ]
+
+        if len(coincidencias) != 1:
+            flash("No encontramos ese nombre. Pide ayuda a tu docente para verificarlo.", "error")
+            return render_template("auth/login_estudiante.html", nombre=nombre), 404
+
+        iniciar_sesion(coincidencias[0], "estudiante")
+        flash(f"Hola, {coincidencias[0].nombre_completo}. ¡Bienvenido!", "exito")
+        siguiente = destino_seguro(request.args.get("next"), url_for("estudiante.panel"))
+        return redirect(siguiente)
+
+    return render_template("auth/login_estudiante.html", nombre=nombre)
+
+
+@auth_bp.post("/logout-estudiante")
+def logout_estudiante():
+    cerrar_sesion()
+    flash("Sesión cerrada correctamente.", "info")
+    return redirect(url_for("main.index"))
+
+
+# ------------------------------------------------------------------
+# Administrador (RF09)
+# ------------------------------------------------------------------
+@auth_bp.route("/login-admin", methods=["GET", "POST"])
 def login_admin():
-    # Si ya tiene sesión activa, ir directo al panel
-    if 'admin_id' in session:
-        return redirect(url_for('admin.panel'))
+    actual = usuario_actual()
+    if actual is not None:
+        if session.get("rol") == "admin":
+            return redirect(url_for("admin.panel"))
+        # Si había sesión de estudiante, se cierra para permitir ingreso como admin.
+        cerrar_sesion()
+        flash("Se cerró la sesión de estudiante para ingresar como administrador.", "info")
 
-    if request.method == 'POST':
-        correo = request.form.get('correo', '').strip().lower()
-        contrasena = request.form.get('contrasena', '').strip()
+    if request.method == "POST":
+        correo = (request.form.get("correo") or "").strip().lower()
+        contrasena = (request.form.get("contrasena") or "").strip()
 
-        if not correo or '@' not in correo or not contrasena:
-            flash('Correo o contraseña incorrectos', 'error')
-            return render_template('admin/login.html')
+        if not correo or "@" not in correo or not contrasena:
+            flash("Correo o contraseña incorrectos", "error")
+            return render_template("admin/login.html"), 400
 
         admin = Administrador.query.filter_by(correo=correo, activo=True).first()
 
         if not admin:
-            flash('Correo o contraseña incorrectos', 'error')
-            return render_template('admin/login.html')
+            flash("Correo o contraseña incorrectos", "error")
+            return render_template("admin/login.html"), 401
 
         if admin.esta_bloqueado():
             db.session.commit()
             minutos_restantes = int((admin.bloqueado_hasta - datetime.utcnow()).total_seconds() // 60) + 1
-            flash(f'Cuenta bloqueada temporalmente por seguridad. Intenta nuevamente en {minutos_restantes} minutos.', 'error')
-            return render_template('admin/login.html')
+            flash(
+                f"Cuenta bloqueada temporalmente por seguridad. Intenta nuevamente en {minutos_restantes} minutos.",
+                "error",
+            )
+            return render_template("admin/login.html"), 403
 
         if not admin.check_password(contrasena):
             admin.registrar_intento_fallido()
             db.session.commit()
             if admin.esta_bloqueado():
-                flash('Has superado los 3 intentos fallidos. La cuenta se ha bloqueado por 15 minutos.', 'error')
+                flash("Has superado los 3 intentos fallidos. La cuenta se ha bloqueado por 15 minutos.", "error")
             else:
-                flash('Correo o contraseña incorrectos', 'error')
-            return render_template('admin/login.html')
+                flash("Correo o contraseña incorrectos", "error")
+            return render_template("admin/login.html"), 401
 
-        # Inicio de sesión exitoso -> redirige al Panel Administrativo
         admin.reiniciar_intentos()
         db.session.commit()
+        iniciar_sesion(admin, "admin")
+        return redirect(destino_seguro(request.args.get("next"), url_for("admin.panel")))
 
-        session['admin_id'] = admin.id
-        session['admin_nombre'] = admin.nombre_completo
+    return render_template("admin/login.html")
 
-        return redirect(url_for('admin.panel'))
 
-    return render_template('admin/login.html')
-
-@auth_bp.route('/logout-admin')
+@auth_bp.route("/logout-admin")
 def logout_admin():
-    session.pop('admin_id', None)
-    session.pop('admin_nombre', None)
-    flash('Has cerrado sesión correctamente.', 'info')
-    return redirect(url_for('auth.login_admin'))
+    cerrar_sesion()
+    flash("Has cerrado sesión correctamente.", "info")
+    return redirect(url_for("auth.login_admin"))

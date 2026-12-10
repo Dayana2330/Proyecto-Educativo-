@@ -59,7 +59,7 @@
     <main class="contenedor-panel">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
-                <div class="contenedor-alertas">
+                <div class="contenedor-alertas" aria-live="polite">
                     {% for category, message in messages %}
                         <div class="alerta alerta-{{ category }}" role="alert">
                             {{ message }}
@@ -102,7 +102,7 @@
                 {% endif %}
 
                 {% if permisos.modulos %}
-                    <a href="#modulos" class="tarjeta-opcion">
+                    <a href="{{ url_for('admin.gestionar_modulos') }}" class="tarjeta-opcion">
                         <div class="icono-opcion">
                             <svg viewBox="0 0 80 80" aria-hidden="true">
                                 <path d="M18 22 L58 22 C62 22, 62 36, 58 36 L18 36 Z" fill="#1D569E" stroke="#081C38" stroke-width="3.5" stroke-linejoin="round"/>
@@ -121,7 +121,7 @@
                 {% endif %}
 
                 {% if permisos.actividades %}
-                    <a href="#actividades" class="tarjeta-opcion">
+                    <a href="{{ url_for('admin.gestionar_actividades') }}" class="tarjeta-opcion">
                         <div class="icono-opcion">
                             <svg viewBox="0 0 80 80" aria-hidden="true">
                                 <line x1="31" y1="22" x2="27" y2="14" stroke="#F8C300" stroke-width="3.5" stroke-linecap="round"/>
