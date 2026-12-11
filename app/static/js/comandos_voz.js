@@ -32,7 +32,10 @@ function normalizarComando(texto) {
     .toLowerCase()
     .trim()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[.,;:!?¿¡]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function esCampoDeTexto(elemento) {
@@ -69,7 +72,7 @@ function escribirNombreDictado(textoOriginal) {
 
   campo.value = nombre;
   campo.focus();
-  hablar(`Nombre escrito: ${nombre}. Si está bien, di ingresar o presiona el botón ingresar.`);
+  hablar(`Nombre escrito: ${nombre}. Si esta bien, activa el microfono con Control mas espacio y di ingresar, o presiona el boton Ingresar.`);
   return true;
 }
 
@@ -110,6 +113,14 @@ function procesarComandoVoz(comando, textoOriginal) {
     return;
   }
 
+  if (comando.includes("subir velocidad") || comando.includes("aumentar velocidad") || comando.includes("mas velocidad") || comando.includes("velocidad rapida") || comando.includes("voz rapida")) {
+    subirVelocidad();
+    return;
+  }
+  if (comando.includes("bajar velocidad") || comando.includes("disminuir velocidad") || comando.includes("menos velocidad") || comando.includes("velocidad lenta") || comando.includes("voz lenta") || comando.includes("mas lento") || comando.includes("mas despacio")) {
+    bajarVelocidad();
+    return;
+  }
   if (comando.includes("rapida") || comando.includes("rapido") || comando.includes("mas rapido")) {
     establecerVelocidad("rapida");
     return;
@@ -118,7 +129,7 @@ function procesarComandoVoz(comando, textoOriginal) {
     establecerVelocidad("lenta");
     return;
   }
-  if (comando.includes("velocidad normal") || comando === "normal") {
+  if (comando.includes("velocidad normal") || comando === "normal" || comando.includes("voz normal")) {
     establecerVelocidad("normal");
     return;
   }
@@ -134,12 +145,42 @@ function procesarComandoVoz(comando, textoOriginal) {
   }
 
   if (comando.includes("ayuda")) {
-    hablar("Puedes decir: describir pantalla, repetir, subir volumen, bajar volumen, letra grande, letra pequeña, voz rápida, lenta o normal, niño, administrador o inicio. En el ingreso de estudiante también puedes decir: mi nombre es y tu nombre.");
+    if (obtenerCampoNombre()) {
+      hablar("Puedes decir: mi nombre es y tu nombre, o decir tu codigo de cuatro numeros, por ejemplo codigo 1 2 3 4. Para enviar, activa el microfono con Control mas espacio y di ingresar. Tambien puedes decir describir pantalla, repetir, subir o bajar volumen o velocidad, letra grande o pequena, o inicio.");
+    } else if (window.location.pathname.startsWith("/estudiante")) {
+      const nombresModulos = Array.from(document.querySelectorAll(".tarjeta-rol .etiqueta-rol"))
+        .map((el) => normalizarComando(el.textContent || "").trim())
+        .filter(Boolean);
+      const modulosTexto = nombresModulos.length ? `Puedes decir: ${nombresModulos.join(" o ")} para abrir un modulo. ` : "";
+      hablar(`${modulosTexto}Tambien puedes decir: describir pantalla, repetir, subir o bajar volumen, subir o bajar velocidad, letra grande o pequena, o cerrar sesion.`);
+    } else {
+      hablar("Puedes decir: describir pantalla, repetir, subir volumen, bajar volumen, letra grande, letra pequeña, voz rápida, lenta o normal, niño, administrador o inicio.");
+    }
     return;
   }
 
+  if (comando.includes("cerrar sesion") || comando === "salir") {
+    const formLogout = document.querySelector('form[action*="logout"]');
+    if (formLogout) {
+      hablar("Cerrando sesion.");
+      setTimeout(() => formLogout.submit(), 700);
+      return;
+    }
+  }
+
+  if (comando.includes("modulos") || comando.includes("mis modulos") || comando.includes("volver a modulos")) {
+    if (window.location.pathname.startsWith("/estudiante")) {
+      navegarA("/estudiante/", "Volviendo a tus modulos.");
+      return;
+    }
+  }
+
   if (comando.includes("inicio") || comando.includes("volver al inicio")) {
-    navegarA("/", "Volviendo al inicio.");
+    if (window.location.pathname.startsWith("/estudiante")) {
+      navegarA("/estudiante/", "Volviendo a tus modulos.");
+    } else {
+      navegarA("/", "Volviendo al inicio.");
+    }
     return;
   }
   if (comando.includes("administrador") || comando.includes("admin") || comando.includes("profesor")) {
@@ -151,7 +192,25 @@ function procesarComandoVoz(comando, textoOriginal) {
     return;
   }
 
-  // Dictado de nombre en login de estudiante.
+  // Abrir modulo por voz (panel estudiante): "espanol", "matematicas", etc.
+  const enlacesModulo = Array.from(document.querySelectorAll('a.tarjeta-rol'));
+  if (enlacesModulo.length > 0) {
+    const objetivo = normalizarComando(textoOriginal);
+    const coincidencia = enlacesModulo.find((a) => {
+      const etiqueta = a.querySelector('.etiqueta-rol');
+      const nombre = normalizarComando((etiqueta ? etiqueta.textContent : a.textContent) || '');
+      return nombre && (objetivo === nombre || objetivo.includes(nombre) || nombre.includes(objetivo));
+    });
+    if (coincidencia) {
+      const etiqueta = coincidencia.querySelector('.etiqueta-rol');
+      const nombre = ((etiqueta ? etiqueta.textContent : coincidencia.textContent) || '').trim();
+      hablar(`Abriendo ${nombre}.`);
+      setTimeout(() => { window.location.href = coincidencia.href; }, 700);
+      return;
+    }
+  }
+
+  // Dictado de nombre/codigo en login de estudiante.
   const campoNombre = obtenerCampoNombre();
   if (campoNombre) {
     const esComandoNombre =
@@ -165,14 +224,57 @@ function procesarComandoVoz(comando, textoOriginal) {
       return;
     }
 
-    if (comando === "ingresar" || comando === "entrar" || comando === "acceder") {
+    const esComandoCodigo =
+      comando.startsWith("mi codigo es ") ||
+      comando.startsWith("codigo es ") ||
+      comando.startsWith("codigo ") ||
+      comando.startsWith("el codigo es ");
+
+    const extraerCodigo = (texto) => {
+      const digitos = (texto || "").replace(/\D/g, "");
+      return digitos.length === 4 ? digitos : "";
+    };
+
+    if (esComandoCodigo) {
+      const codigo = extraerCodigo(textoOriginal);
+      if (codigo) {
+        campoNombre.value = codigo;
+        campoNombre.focus();
+        hablar(`Codigo escrito: ${codigo.split("").join(" ")}. Si esta bien, activa el microfono con Control mas espacio y di ingresar, o presiona el boton Ingresar.`);
+        return;
+      }
+      hablar("No entendi el codigo. Dilo con cuatro numeros, por ejemplo: codigo 1 2 3 4. Activa el microfono con Control mas espacio cuando quieras.");
+      return;
+    }
+
+    // Si el usuario dicto solo numeros (ej. "1234"), lo tratamos como codigo.
+    const soloDigitos = (textoOriginal || "").replace(/\D/g, "");
+    const textoSoloDigitos = (comando || "").replace(/\s+/g, "");
+    if (/^\d+$/.test(textoSoloDigitos) && soloDigitos.length > 0) {
+      if (soloDigitos.length === 4) {
+        campoNombre.value = soloDigitos;
+        campoNombre.focus();
+        hablar(`Codigo escrito: ${soloDigitos.split("").join(" ")}. Si esta bien, activa el microfono con Control mas espacio y di ingresar, o presiona el boton Ingresar.`);
+        return;
+      }
+      hablar("El codigo debe tener cuatro numeros. Activa el microfono con Control mas espacio e intenta de nuevo.");
+      return;
+    }
+
+    const quiereIngresar = (
+      comando === "ingresar" || comando === "entrar" || comando === "acceder" ||
+      comando === "ingresa" || comando === "entra" || comando === "accede" ||
+      comando === "iniciar" || comando === "iniciar sesion" ||
+      comando.includes("ingresar") || comando.includes("iniciar sesion")
+    );
+    if (quiereIngresar) {
       const formulario = campoNombre.closest("form");
       if (formulario) {
         if (!campoNombre.value.trim()) {
-          hablar("Primero dime tu nombre. Por ejemplo: mi nombre es Sofía Gómez.");
+          hablar("Primero dime tu nombre o tu codigo de cuatro numeros. Por ejemplo: mi nombre es Sofia Gomez, o codigo 1 2 3 4. Luego activa el microfono con Control mas espacio y di ingresar.");
           return;
         }
-        hablar("Ingresando con el nombre escrito.");
+        hablar("Ingresando.");
         setTimeout(() => formulario.submit(), 900);
         return;
       }
@@ -231,9 +333,18 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   document.addEventListener("keydown", (evento) => {
-    if (evento.code !== "Space" || esCampoDeTexto(document.activeElement)) {
-      return;
+    if (evento.code !== "Space") return;
+
+    const activo = esCampoDeTexto(document.activeElement);
+    if (activo) {
+      const campoNombre = obtenerCampoNombre();
+      const enCampoNombre = campoNombre && document.activeElement === campoNombre;
+      // En el campo de nombre vacío, la barra espaciadora activa el micrófono para dictar.
+      // Si ya hay texto, Ctrl+Espacio activa el micrófono (para poder escribir espacios a mano).
+      const permitirEnNombre = enCampoNombre && (evento.ctrlKey || !campoNombre.value.trim());
+      if (!permitirEnNombre) return;
     }
+
     evento.preventDefault();
     alternarMicrofono();
   });

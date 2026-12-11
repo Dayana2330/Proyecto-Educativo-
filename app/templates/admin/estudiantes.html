@@ -95,6 +95,19 @@
                         </div>
 
                         <div class="grupo-campo">
+                            <label for="codigo_acceso">Codigo de acceso (4 números) <span class="asterisco">*</span></label>
+                            <div class="input-con-icono">
+                                <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M12 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6-7h-1V7a5 5 0 0 0-10 0v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-3 0H9V7a3 3 0 1 1 6 0v3z"/>
+                                </svg>
+                                <input type="text" id="codigo_acceso" name="codigo_acceso"
+                                       placeholder="Ej. 1234"
+                                       inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4"
+                                       value="{{ datos_form.get('codigo_acceso', '') if datos_form else '' }}" required>
+                            </div>
+                        </div>
+
+                        <div class="grupo-campo">
                             <label for="nombre_acudiente">Nombre completo del acudiente</label>
                             <div class="input-con-icono">
                                 <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
@@ -204,6 +217,7 @@
                                         <div class="cabecera-estudiante">
                                             <div>
                                                 <strong>{{ est.nombre_completo }}</strong>
+                                                <p>Codigo de acceso: <strong>{{ est.codigo_acceso }}</strong></p>
                                                 <p>Acudiente: {{ est.nombre_acudiente }}</p>
                                                 <small>
                                                     {{ 'Blanco/Negro' if est.tema_contraste == 'blanco_negro' else 'Azul/Blanco' }} ·
@@ -228,6 +242,7 @@
                                                     class="btn-accion btn-editar-perfil"
                                                     data-id="{{ est.id }}"
                                                     data-nombre="{{ est.nombre_completo }}"
+                                                    data-codigo="{{ est.codigo_acceso }}"
                                                     data-acudiente="{{ est.nombre_acudiente }}"
                                                     data-tema="{{ est.tema_contraste }}"
                                                     data-letra="{{ est.tamano_letra }}"
@@ -265,6 +280,12 @@
                 <div class="grupo-campo">
                     <label for="edit_nombre">Nombre del estudiante</label>
                     <input type="text" id="edit_nombre" name="nombre_completo" class="input-simple" required>
+                </div>
+
+                <div class="grupo-campo">
+                    <label for="edit_codigo">Codigo de acceso (4 números)</label>
+                    <input type="text" id="edit_codigo" name="codigo_acceso" class="input-simple"
+                           inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required>
                 </div>
 
                 <div class="grupo-campo">
@@ -357,6 +378,7 @@
                 const id = btn.getAttribute('data-id');
                 formEditar.action = `/admin/estudiantes/${id}/editar`;
                 document.getElementById('edit_nombre').value = btn.getAttribute('data-nombre');
+                document.getElementById('edit_codigo').value = btn.getAttribute('data-codigo') || '';
                 document.getElementById('edit_acudiente').value = btn.getAttribute('data-acudiente');
                 document.getElementById('edit_tema').value = btn.getAttribute('data-tema');
                 document.getElementById('edit_letra').value = btn.getAttribute('data-letra');

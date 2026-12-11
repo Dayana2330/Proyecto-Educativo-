@@ -6,6 +6,7 @@ class Estudiante(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     nombre_completo = db.Column(db.String(100), unique=True, nullable=False)
+    codigo_acceso = db.Column(db.String(4), unique=True, nullable=False, index=True)
     nombre_acudiente = db.Column(db.String(100), nullable=False)
     autorizacion_datos = db.Column(db.Boolean, nullable=False, default=False)
     tema_contraste = db.Column(db.String(30), default='blanco_negro', nullable=False)

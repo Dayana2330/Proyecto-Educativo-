@@ -79,6 +79,16 @@ function anunciar(texto) {
   }
 }
 
+function textoParaVoz(texto) {
+  return (texto || "")
+    .replace(/ñ/g, "__enie__")
+    .replace(/Ñ/g, "__ENIE__")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/__enie__/g, "ñ")
+    .replace(/__ENIE__/g, "Ñ");
+}
+
 function hablar(texto, guardarComoUltimo = true, callbackAlTerminar = null, opciones = {}) {
   if (!("speechSynthesis" in window)) {
     if (callbackAlTerminar) callbackAlTerminar();
@@ -103,7 +113,7 @@ function hablar(texto, guardarComoUltimo = true, callbackAlTerminar = null, opci
 
   anunciar(mensajeTexto);
 
-  const mensaje = new SpeechSynthesisUtterance(mensajeTexto);
+  const mensaje = new SpeechSynthesisUtterance(textoParaVoz(mensajeTexto));
   mensaje.lang = "es-ES";
   mensaje.volume = ConfigAudio.volumen;
   mensaje.rate = ConfigAudio.velocidad;
@@ -177,6 +187,28 @@ function establecerVelocidad(modo) {
   actualizarTextoBotonVelocidad();
   guardarPreferencias();
   hablar(`Audiodescripción ${seleccion.etiqueta} activada.`);
+}
+
+function subirVelocidad() {
+  const orden = ["lenta", "normal", "rapida"];
+  const actual = orden.findIndex((modo) => VELOCIDADES[modo].valor === ConfigAudio.velocidad);
+  const indice = actual === -1 ? 1 : actual;
+  if (indice >= orden.length - 1) {
+    hablar("La velocidad ya est\u00e1 en la m\u00e1s r\u00e1pida.");
+    return;
+  }
+  establecerVelocidad(orden[indice + 1]);
+}
+
+function bajarVelocidad() {
+  const orden = ["lenta", "normal", "rapida"];
+  const actual = orden.findIndex((modo) => VELOCIDADES[modo].valor === ConfigAudio.velocidad);
+  const indice = actual === -1 ? 1 : actual;
+  if (indice <= 0) {
+    hablar("La velocidad ya est\u00e1 en la m\u00e1s lenta.");
+    return;
+  }
+  establecerVelocidad(orden[indice - 1]);
 }
 
 function aplicarClaseTamano() {
@@ -303,6 +335,21 @@ function configurarControles() {
   }
 }
 
+function anunciarMensajesFlash() {
+  const flashes = Array.from(document.querySelectorAll(".mensaje-flash, .mensaje-error, .mensaje-exito"));
+  if (flashes.length === 0) return;
+  const texto = flashes
+    .map((el) => (el.textContent || "").trim())
+    .filter(Boolean)
+    .join(". ");
+  if (!texto) return;
+  setTimeout(() => {
+    if (!EstadoAudio.descripcionEnCurso) {
+      hablar(texto);
+    }
+  }, 350);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   cargarPreferencias();
   aplicarClaseTamano();
@@ -310,4 +357,5 @@ document.addEventListener("DOMContentLoaded", () => {
   actualizarTextoBotonVelocidad();
   configurarLecturaPorFoco();
   configurarControles();
+  anunciarMensajesFlash();
 });

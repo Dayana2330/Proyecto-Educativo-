@@ -15,21 +15,36 @@ auth_bp = Blueprint("auth", __name__)
 # ------------------------------------------------------------------
 @auth_bp.route("/login-estudiante", methods=["GET", "POST"])
 def login_estudiante():
-    """Ingreso del estudiante por nombre completo (sin contraseña)."""
+    """Ingreso del estudiante por nombre completo o codigo de 4 d?gitos (sin contrase?a)."""
     actual = usuario_actual()
     if actual is not None:
         if session.get("rol") == "estudiante":
             return redirect(url_for("estudiante.panel"))
-        # Si había sesión de admin, se cierra para permitir ingreso como estudiante.
+        # Si hab?a sesi?n de admin, se cierra para permitir ingreso como estudiante.
         cerrar_sesion()
-        flash("Se cerró la sesión de administrador para ingresar como estudiante.", "info")
+        flash("Se cerr? la sesi?n de administrador para ingresar como estudiante.", "info")
 
     nombre = ""
     if request.method == "POST":
         nombre = " ".join((request.form.get("nombre") or "").split())
+        solo_digitos = "".join(ch for ch in nombre if ch.isdigit())
+
+        if nombre and nombre.replace(" ", "").isdigit():
+            if len(solo_digitos) != 4:
+                flash("El codigo debe tener 4 números. Pide ayuda a tu docente para verificarlo.", "error")
+                return render_template("auth/login_estudiante.html", nombre=""), 400
+            estudiante = Estudiante.query.filter_by(codigo_acceso=solo_digitos, activo=True).first()
+            if not estudiante:
+                flash("No encontramos ese nombre o codigo. Pide ayuda a tu docente para verificarlo.", "error")
+                return render_template("auth/login_estudiante.html", nombre=""), 404
+            iniciar_sesion(estudiante, "estudiante")
+            flash(f"Hola, {estudiante.nombre_completo}. ?Bienvenido!", "exito")
+            siguiente = destino_seguro(request.args.get("next"), url_for("estudiante.panel"))
+            return redirect(siguiente)
+
         if len(nombre) < Config.NOMBRE_MIN or len(nombre) > Config.NOMBRE_MAX:
-            flash("Escribe tu nombre completo para ingresar.", "error")
-            return render_template("auth/login_estudiante.html", nombre=nombre), 400
+            flash("Escribe tu nombre completo o tu codigo de 4 n?meros para ingresar.", "error")
+            return render_template("auth/login_estudiante.html", nombre=""), 400
 
         nombre_buscado = normalizar_nombre(nombre)
         estudiantes = Estudiante.query.filter_by(activo=True).all()
@@ -38,11 +53,11 @@ def login_estudiante():
         ]
 
         if len(coincidencias) != 1:
-            flash("No encontramos ese nombre. Pide ayuda a tu docente para verificarlo.", "error")
-            return render_template("auth/login_estudiante.html", nombre=nombre), 404
+            flash("No encontramos ese nombre o codigo. Pide ayuda a tu docente para verificarlo.", "error")
+            return render_template("auth/login_estudiante.html", nombre=""), 404
 
         iniciar_sesion(coincidencias[0], "estudiante")
-        flash(f"Hola, {coincidencias[0].nombre_completo}. ¡Bienvenido!", "exito")
+        flash(f"Hola, {coincidencias[0].nombre_completo}. ?Bienvenido!", "exito")
         siguiente = destino_seguro(request.args.get("next"), url_for("estudiante.panel"))
         return redirect(siguiente)
 
@@ -52,8 +67,8 @@ def login_estudiante():
 @auth_bp.post("/logout-estudiante")
 def logout_estudiante():
     cerrar_sesion()
-    flash("Sesión cerrada correctamente.", "info")
-    return redirect(url_for("main.index"))
+    flash("Sesion cerrada correctamente.", "info")
+    return redirect(url_for("auth.login_estudiante"))
 
 
 # ------------------------------------------------------------------

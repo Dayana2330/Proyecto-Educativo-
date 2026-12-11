@@ -74,6 +74,7 @@ def crear_estudiantes() -> list[Estudiante]:
     datos = [
         {
             "nombre_completo": "Sofia Gomez",
+            "codigo_acceso": "1001",
             "nombre_acudiente": "Ana Gomez",
             "tema_contraste": "blanco_negro",
             "tamano_letra": 20,
@@ -82,6 +83,7 @@ def crear_estudiantes() -> list[Estudiante]:
         },
         {
             "nombre_completo": "Mateo Diaz",
+            "codigo_acceso": "1002",
             "nombre_acudiente": "Carlos Diaz",
             "tema_contraste": "blanco_negro",
             "tamano_letra": 20,
@@ -98,6 +100,8 @@ def crear_estudiantes() -> list[Estudiante]:
             est = Estudiante(autorizacion_datos=True, **item)
             db.session.add(est)
             db.session.flush()
+        elif not est.codigo_acceso:
+            est.codigo_acceso = item["codigo_acceso"]
         estudiantes.append(est)
     return estudiantes
 
@@ -160,7 +164,7 @@ def cargar_datos() -> None:
 
     print("Datos iniciales cargados correctamente.")
     print(f"  Administrador: {CORREO_ADMIN} / {PASSWORD_ADMIN}")
-    print("  Estudiantes:   Sofia Gomez, Mateo Diaz")
+    print("  Estudiantes:   Sofia Gomez (1001), Mateo Diaz (1002)")
     print("  Modulos:       Español, Matematicas")
 
 

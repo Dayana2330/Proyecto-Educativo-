@@ -14,21 +14,21 @@
 
 {% block content %}
 <section class="contenedor-inicio" aria-labelledby="titulo-modulos"
-         data-descripcion-pantalla="Te encuentras en la pantalla de selección de módulos. En el centro tienes dos botones principales: a la izquierda, Español; a la derecha, Matemáticas. Más abajo, en el centro, está el botón Cerrar sesión. En la parte inferior se encuentra la barra de accesibilidad con cuatro botones de izquierda a derecha: Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
+         data-descripcion-pantalla="Te encuentras en la pantalla de seleccion de modulos. En el centro tienes los botones de los modulos disponibles, por ejemplo Espanol y Matematicas. Mas abajo esta el boton Cerrar sesion. En la parte inferior se encuentra la barra de accesibilidad con cuatro botones de izquierda a derecha: Volumen, Velocidad de voz, Tamano del texto y Comandos de voz.">
     <header class="encabezado-inicio">
         <div class="pildora-titulo" data-descripcion="Hola {{ session.get('nombre', 'estudiante') }}. Bienvenido a tu espacio de aprendizaje.">
             <h1 id="titulo-modulos">Hola, {{ session.get('nombre', 'estudiante') }}</h1>
         </div>
-        <p class="subtitulo-inicio" data-descripcion="Selecciona un módulo para comenzar.">
-            Selecciona un módulo
+        <p class="subtitulo-inicio" data-descripcion="Selecciona un modulo para comenzar.">
+            Selecciona un modulo
         </p>
     </header>
 
     {% if modulos %}
-    <div class="grid-roles" role="group" aria-label="Módulos disponibles">
+    <div class="grid-roles" role="group" aria-label="Modulos disponibles">
         {% for modulo in modulos %}
         <a href="{{ url_for('estudiante.ver_modulo', modulo_id=modulo.id) }}" class="tarjeta-rol"
-           data-descripcion="Módulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }}"
+           data-descripcion="Modulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }}"
            aria-label="Módulo {{ modulo.nombre }}">
             <div class="icono-rol" aria-hidden="true">
                 {% set nombre = modulo.nombre|lower %}
@@ -63,7 +63,7 @@
     <div class="acciones-sesion">
         <form method="POST" action="{{ url_for('auth.logout_estudiante') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn-sesion" data-descripcion="Cerrar sesión y volver al inicio.">Cerrar sesión</button>
+            <button type="submit" class="btn-sesion" data-descripcion="Cerrar sesion y volver a la pantalla de ingreso de estudiante.">Cerrar sesion</button>
         </form>
     </div>
 </section>

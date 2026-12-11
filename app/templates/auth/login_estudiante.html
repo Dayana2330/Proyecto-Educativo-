@@ -100,36 +100,35 @@
 
 {% block content %}
 <section class="contenedor-login-estudiante" aria-labelledby="titulo-login-estudiante"
-         data-descripcion-pantalla="Estás en la pantalla de ingreso de estudiante. No necesitas contraseña. En el centro de la pantalla tienes el campo para escribir tu nombre completo. Debajo de este campo hay dos botones: a la izquierda está 'Ingresar' y a la derecha 'Volver al inicio'. En la parte inferior de la pantalla tienes cuatro botones de ajuste ordenados de izquierda a derecha: 'Volumen', 'Velocidad de voz', 'Tamaño del texto' y 'Comandos de voz'. Puedes escribir tu nombre o activar los comandos de voz en la esquina inferior derecha y decir: 'mi nombre es', seguido de tu nombre."
-         data-descripcion="Pantalla de ingreso para estudiantes. Escribe tu nombre completo o dilo con el micrófono y presiona Ingresar.">
+         data-descripcion-pantalla="Estás en la pantalla de ingreso de estudiante. No necesitas contraseña. En el centro de la pantalla tienes el campo para escribir tu nombre completo o tu codigo de cuatro números. Debajo de este campo hay dos botones: a la izquierda está 'Ingresar' y a la derecha 'Volver al inicio'. En la parte inferior de la pantalla tienes cuatro botones de ajuste ordenados de izquierda a derecha: 'Volumen', 'Velocidad de voz', 'Tamaño del texto' y 'Comandos de voz'. Puedes escribir tu nombre o tu codigo, o activar los comandos de voz y decir: 'mi nombre es', seguido de tu nombre, o decir tu codigo de cuatro números."
+         data-descripcion="Pantalla de ingreso para estudiantes. Escribe tu nombre completo o tu codigo de cuatro números, o dítelo con el micrófono, y presiona Ingresar.">
   <div class="tarjeta-login-estudiante">
     <h1 id="titulo-login-estudiante" class="titulo-login"
-        data-descripcion="Ingreso de estudiante. Escribe tu nombre para entrar.">
+        data-descripcion="Ingreso de estudiante. Escribe tu nombre o tu codigo para entrar.">
       Ingreso de estudiante
     </h1>
-    <p class="texto-login" data-descripcion="No necesitas contraseña. Solo escribe tu nombre completo. También puedes usar el micrófono y decir tu nombre.">
-      Escribe tu nombre completo para entrar. No necesitas contraseña. También puedes usar el micrófono y decir tu nombre.
+    <p class="texto-login" data-descripcion="No necesitas contraseña. Puedes entrar con tu nombre completo o con tu codigo de cuatro números. También puedes usar el micrófono.">
+      Escribe tu nombre completo o tu codigo de 4 números para entrar. No necesitas contraseña.
     </p>
-
-
 
     <form class="form-login-estudiante" method="POST" action="{{ url_for('auth.login_estudiante') }}" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
       <div>
-        <label for="nombre">Nombre completo</label>
+        <label for="nombre">Nombre completo o codigo</label>
         <input id="nombre" name="nombre" type="text" required
-               minlength="{{ config.NOMBRE_MIN }}" maxlength="{{ config.NOMBRE_MAX }}"
+               maxlength="{{ config.NOMBRE_MAX }}"
                value="{{ nombre or '' }}"
-               autocomplete="name"
+               autocomplete="off"
+               inputmode="text"
                aria-describedby="ayuda-nombre"
-               data-descripcion="Campo para escribir tu nombre completo.">
-        <p id="ayuda-nombre" class="ayuda-campo">Ejemplo: Sofía Gómez. También puedes decir: “mi nombre es Sofía Gómez”.</p>
+               data-descripcion="Campo para escribir tu nombre completo o tu codigo de cuatro números.">
+        <p id="ayuda-nombre" class="ayuda-campo">Ejemplo: Sofía Gómez o 1234. También puedes decir: “mi nombre es Sofía Gómez” o “codigo 1234”.</p>
       </div>
 
       <div class="acciones-login">
         <button type="submit" class="btn-principal-login"
-                data-descripcion="Botón ingresar. Presiona Enter para entrar con tu nombre.">
+                data-descripcion="Botón ingresar. Presiona Enter para entrar con tu nombre o tu codigo.">
           Ingresar
         </button>
         <a class="btn-secundario-login" href="{{ url_for('main.index') }}"
@@ -141,4 +140,3 @@
   </div>
 </section>
 {% endblock %}
-

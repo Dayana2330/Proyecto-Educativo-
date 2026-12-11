@@ -156,6 +156,7 @@ def gestionar_estudiantes():
 
     if request.method == 'POST':
         nombre_completo = request.form.get('nombre_completo', '').strip()
+        codigo_acceso = (request.form.get('codigo_acceso') or '').strip()
         nombre_acudiente = request.form.get('nombre_acudiente', '').strip()
         autorizacion_datos = 'autorizacion_datos' in request.form
         tema_contraste = request.form.get('tema_contraste', 'blanco_negro')
@@ -165,19 +166,25 @@ def gestionar_estudiantes():
 
         datos_form = {
             'nombre_completo': nombre_completo,
+            'codigo_acceso': codigo_acceso,
             'nombre_acudiente': nombre_acudiente,
             'autorizacion_datos': autorizacion_datos
         }
 
         if not nombre_completo or not nombre_acudiente:
             flash('El nombre del estudiante y del acudiente son obligatorios.', 'error')
+        elif not (codigo_acceso.isdigit() and len(codigo_acceso) == 4):
+            flash('El codigo de acceso debe tener exactamente 4 números.', 'error')
         elif not autorizacion_datos:
             flash('Debes marcar la autorización de tratamiento de datos del menor (Ley 1581 de 2012).', 'error')
         elif Estudiante.query.filter(Estudiante.nombre_completo.ilike(nombre_completo)).first():
             flash('Ya existe un estudiante registrado con ese nombre completo.', 'error')
+        elif Estudiante.query.filter_by(codigo_acceso=codigo_acceso).first():
+            flash('Ya existe un estudiante con ese codigo de acceso.', 'error')
         else:
             nuevo_est = Estudiante(
                 nombre_completo=nombre_completo,
+                codigo_acceso=codigo_acceso,
                 nombre_acudiente=nombre_acudiente,
                 autorizacion_datos=True,
                 tema_contraste=tema_contraste,
@@ -188,7 +195,7 @@ def gestionar_estudiantes():
             db.session.add(nuevo_est)
             db.session.commit()
 
-            flash(f'Estudiante "{nombre_completo}" registrado correctamente.', 'exito')
+            flash(f'Estudiante "{nombre_completo}" registrado correctamente. Codigo de acceso: {codigo_acceso}.', 'exito')
             return redirect(url_for('admin.gestionar_estudiantes', ver=1))
 
     busqueda = request.args.get('q', '').strip()
@@ -231,13 +238,28 @@ def editar_estudiante(estudiante_id):
     busqueda = request.form.get('q', '').strip()
 
     nombre_completo = request.form.get('nombre_completo', '').strip()
+    codigo_acceso = (request.form.get('codigo_acceso') or '').strip()
     nombre_acudiente = request.form.get('nombre_acudiente', '').strip()
 
     if not nombre_completo or not nombre_acudiente:
         flash('El nombre del estudiante y del acudiente no pueden quedar vacíos.', 'error')
         return redirect(url_for('admin.gestionar_estudiantes', ver=1, q=busqueda))
+    if not (codigo_acceso.isdigit() and len(codigo_acceso) == 4):
+        flash('El codigo de acceso debe tener exactamente 4 números.', 'error')
+        return redirect(url_for('admin.gestionar_estudiantes', ver=1, q=busqueda))
+
+    duplicado = Estudiante.query.filter(Estudiante.nombre_completo.ilike(nombre_completo)).first()
+    if duplicado and duplicado.id != est.id:
+        flash('Ya existe otro estudiante con ese nombre completo.', 'error')
+        return redirect(url_for('admin.gestionar_estudiantes', ver=1, q=busqueda))
+
+    codigo_existente = Estudiante.query.filter_by(codigo_acceso=codigo_acceso).first()
+    if codigo_existente and codigo_existente.id != est.id:
+        flash('Ya existe otro estudiante con ese codigo de acceso.', 'error')
+        return redirect(url_for('admin.gestionar_estudiantes', ver=1, q=busqueda))
 
     est.nombre_completo = nombre_completo
+    est.codigo_acceso = codigo_acceso
     est.nombre_acudiente = nombre_acudiente
     est.tema_contraste = request.form.get('tema_contraste', 'blanco_negro')
     est.tamano_letra = max(20, min(32, int(request.form.get('tamano_letra', 20))))
