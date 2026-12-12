@@ -87,7 +87,9 @@
                                 <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
                             </svg>
                             <input type="text" id="nombre_completo" name="nombre_completo"
+                                   class="input-solo-letras"
                                    placeholder="Ej. Carlos Andrés Pérez"
+                                   maxlength="100" autocomplete="off"
                                    value="{{ datos_form.get('nombre_completo', '') if datos_form else '' }}" required>
                         </div>
                     </div>
@@ -100,6 +102,7 @@
                             </svg>
                             <input type="email" id="correo" name="correo"
                                    placeholder="admin@correo.com"
+                                   maxlength="120" autocomplete="off"
                                    value="{{ datos_form.get('correo', '') if datos_form else '' }}" required>
                         </div>
                     </div>
@@ -110,14 +113,14 @@
                             <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
                                 <path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
                             </svg>
-                            <input type="password" id="contrasena" name="contrasena" placeholder="••••••••" required>
+                            <input type="password" id="contrasena" name="contrasena" placeholder="••••••••" minlength="8" maxlength="15" autocomplete="new-password" required>
                             <button type="button" class="btn-ojo" data-target="contrasena" aria-label="Mostrar u ocultar contraseña">
                                 <svg viewBox="0 0 24 24" width="20" height="20">
                                     <path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>
                                 </svg>
                             </button>
                         </div>
-                        <small class="ayuda-campo">Mínimo 8 caracteres, con letras, números y caracteres especiales.</small>
+                        <small class="ayuda-campo">Entre 8 y 15 caracteres, con letras, números y caracteres especiales.</small>
                     </div>
 
                     <div class="grupo-campo">
@@ -126,7 +129,7 @@
                             <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
                                 <path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
                             </svg>
-                            <input type="password" id="confirmar_contrasena" name="confirmar_contrasena" placeholder="••••••••" required>
+                            <input type="password" id="confirmar_contrasena" name="confirmar_contrasena" placeholder="••••••••" minlength="8" maxlength="15" autocomplete="new-password" required>
                             <button type="button" class="btn-ojo" data-target="confirmar_contrasena" aria-label="Mostrar u ocultar confirmación">
                                 <svg viewBox="0 0 24 24" width="20" height="20">
                                     <path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>
@@ -164,7 +167,12 @@
                                     <article class="item-registro">
                                         <div class="cabecera-registro">
                                             <div class="info-registro">
-                                                <strong>{{ adm.nombre_completo }}</strong>
+                                                <strong>
+                                                    {{ adm.nombre_completo }}
+                                                    {% if adm.es_principal %}
+                                                        <span class="badge-principal">Principal</span>
+                                                    {% endif %}
+                                                </strong>
                                                 <span>{{ adm.correo }}</span>
                                                 <small>Registrado el {{ adm.creado_en.strftime('%d/%m/%Y') }}</small>
                                             </div>
@@ -173,27 +181,55 @@
                                             </span>
                                         </div>
 
-                                        <div class="acciones-registro">
-                                            <form action="{{ url_for('admin.cambiar_estado_administrador', admin_id=adm.id) }}" method="POST" class="form-inline">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                                <input type="hidden" name="q" value="{{ busqueda }}">
-                                                <button type="submit" class="btn-accion {{ 'btn-deshabilitar' if adm.activo else 'btn-habilitar' }}">
-                                                    {{ 'Deshabilitar' if adm.activo else 'Habilitar' }}
-                                                </button>
-                                            </form>
+                                        {% if adm.es_principal %}
+                                            <div class="acciones-registro acciones-protegidas">
+                                                <span class="nota-protegida">
+                                                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                                                        <path fill="currentColor" d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/>
+                                                    </svg>
+                                                    Cuenta protegida: conserva todos los permisos y no puede deshabilitarse.
+                                                </span>
+                                                {% if session.get('admin_id') == adm.id %}
+                                                    <button type="button"
+                                                            class="btn-accion btn-editar-admin"
+                                                            data-id="{{ adm.id }}"
+                                                            data-nombre="{{ adm.nombre_completo }}"
+                                                            data-correo="{{ adm.correo }}">
+                                                        Editar mis datos
+                                                    </button>
+                                                {% endif %}
+                                            </div>
+                                        {% else %}
+                                            <div class="acciones-registro acciones-tres">
+                                                <form action="{{ url_for('admin.cambiar_estado_administrador', admin_id=adm.id) }}" method="POST" class="form-inline">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <input type="hidden" name="q" value="{{ busqueda }}">
+                                                    <button type="submit" class="btn-accion {{ 'btn-deshabilitar' if adm.activo else 'btn-habilitar' }}">
+                                                        {{ 'Deshabilitar' if adm.activo else 'Habilitar' }}
+                                                    </button>
+                                                </form>
 
-                                            <button type="button"
-                                                    class="btn-accion btn-permisos"
-                                                    data-id="{{ adm.id }}"
-                                                    data-nombre="{{ adm.nombre_completo }}"
-                                                    data-estudiantes="{{ '1' if perms.estudiantes else '0' }}"
-                                                    data-modulos="{{ '1' if perms.modulos else '0' }}"
-                                                    data-actividades="{{ '1' if perms.actividades else '0' }}"
-                                                    data-resultados="{{ '1' if perms.resultados else '0' }}"
-                                                    data-administradores="{{ '1' if perms.administradores else '0' }}">
-                                                Permisos
-                                            </button>
-                                        </div>
+                                                <button type="button"
+                                                        class="btn-accion btn-editar-admin"
+                                                        data-id="{{ adm.id }}"
+                                                        data-nombre="{{ adm.nombre_completo }}"
+                                                        data-correo="{{ adm.correo }}">
+                                                    Editar
+                                                </button>
+
+                                                <button type="button"
+                                                        class="btn-accion btn-permisos"
+                                                        data-id="{{ adm.id }}"
+                                                        data-nombre="{{ adm.nombre_completo }}"
+                                                        data-estudiantes="{{ '1' if perms.estudiantes else '0' }}"
+                                                        data-modulos="{{ '1' if perms.modulos else '0' }}"
+                                                        data-actividades="{{ '1' if perms.actividades else '0' }}"
+                                                        data-resultados="{{ '1' if perms.resultados else '0' }}"
+                                                        data-administradores="{{ '1' if perms.administradores else '0' }}">
+                                                    Permisos
+                                                </button>
+                                            </div>
+                                        {% endif %}
                                     </article>
                                 {% endfor %}
                             </div>
@@ -269,6 +305,82 @@
         </div>
     </div>
 
+    <!-- MODAL DE EDICIÓN -->
+    <div id="modal-editar-admin" class="modal-fondo" hidden>
+        <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-editar">
+            <h3 id="titulo-modal-editar">Editar Administrador</h3>
+            <p id="subtitulo-modal-editar" class="subtitulo-modal"></p>
+
+            <form id="form-editar-admin" method="POST" class="formulario-admin" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="q" value="{{ busqueda }}">
+
+                <div class="grupo-campo">
+                    <label for="editar_nombre">Nombre completo</label>
+                    <div class="input-con-icono">
+                        <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        </svg>
+                        <input type="text" id="editar_nombre" name="nombre_completo"
+                               class="input-solo-letras"
+                               placeholder="Ej. Carlos Andrés Pérez"
+                               maxlength="100" autocomplete="off" required>
+                    </div>
+                </div>
+
+                <div class="grupo-campo">
+                    <label for="editar_correo">Correo electrónico</label>
+                    <div class="input-con-icono">
+                        <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+                        </svg>
+                        <input type="email" id="editar_correo" name="correo"
+                               placeholder="admin@correo.com"
+                               maxlength="120" autocomplete="off" required>
+                    </div>
+                </div>
+
+                <div class="grupo-campo">
+                    <label for="editar_contrasena">Nueva contraseña (opcional)</label>
+                    <div class="input-con-icono">
+                        <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
+                        </svg>
+                        <input type="password" id="editar_contrasena" name="nueva_contrasena"
+                               placeholder="••••••••" minlength="8" maxlength="15" autocomplete="new-password">
+                        <button type="button" class="btn-ojo" data-target="editar_contrasena" aria-label="Mostrar u ocultar contraseña">
+                            <svg viewBox="0 0 24 24" width="20" height="20">
+                                <path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <small class="ayuda-campo">Déjala en blanco para conservar la actual. Entre 8 y 15 caracteres.</small>
+                </div>
+
+                <div class="grupo-campo">
+                    <label for="editar_confirmar">Confirmar nueva contraseña</label>
+                    <div class="input-con-icono">
+                        <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>
+                        </svg>
+                        <input type="password" id="editar_confirmar" name="confirmar_contrasena"
+                               placeholder="••••••••" minlength="8" maxlength="15" autocomplete="new-password">
+                        <button type="button" class="btn-ojo" data-target="editar_confirmar" aria-label="Mostrar u ocultar confirmación">
+                            <svg viewBox="0 0 24 24" width="20" height="20">
+                                <path fill="currentColor" d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="botones-modal">
+                    <button type="button" id="btn-cerrar-editar-admin" class="btn-accion btn-deshabilitar">Cancelar</button>
+                    <button type="submit" class="btn-accion btn-permisos">Guardar cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
         // Mostrar / ocultar contraseñas
         document.querySelectorAll('.btn-ojo').forEach(boton => {
@@ -313,6 +425,57 @@
         modal.addEventListener('click', (e) => {
             if (e.target === modal) {
                 modal.hidden = true;
+            }
+        });
+
+        // Los campos de nombre solo aceptan letras, espacios, guiones y apóstrofes.
+        document.querySelectorAll('.input-solo-letras').forEach(input => {
+            input.addEventListener('input', () => {
+                const limpio = input.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'-]/g, '');
+                if (limpio !== input.value) {
+                    input.value = limpio;
+                }
+            });
+        });
+
+        // Lógica del Modal de Edición
+        const modalEditar = document.getElementById('modal-editar-admin');
+        const formEditar = document.getElementById('form-editar-admin');
+        const subtituloEditar = document.getElementById('subtitulo-modal-editar');
+        const btnCerrarEditar = document.getElementById('btn-cerrar-editar-admin');
+        const editarNombre = document.getElementById('editar_nombre');
+        const editarCorreo = document.getElementById('editar_correo');
+        const editarContrasena = document.getElementById('editar_contrasena');
+        const editarConfirmar = document.getElementById('editar_confirmar');
+
+        function cerrarModalEditar() {
+            modalEditar.hidden = true;
+        }
+
+        document.querySelectorAll('.btn-editar-admin[data-id]').forEach(boton => {
+            boton.addEventListener('click', () => {
+                const id = boton.getAttribute('data-id');
+                const nombre = boton.getAttribute('data-nombre');
+                const correo = boton.getAttribute('data-correo');
+
+                formEditar.action = `/admin/administradores/${id}/editar`;
+                subtituloEditar.textContent = `Actualiza los datos de ${nombre}:`;
+                editarNombre.value = nombre;
+                editarCorreo.value = correo;
+                editarContrasena.value = '';
+                editarConfirmar.value = '';
+                editarContrasena.type = 'password';
+                editarConfirmar.type = 'password';
+
+                modalEditar.hidden = false;
+            });
+        });
+
+        btnCerrarEditar.addEventListener('click', cerrarModalEditar);
+
+        modalEditar.addEventListener('click', (e) => {
+            if (e.target === modalEditar) {
+                cerrarModalEditar();
             }
         });
     </script>

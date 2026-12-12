@@ -154,7 +154,7 @@ function procesarComandoVoz(comando, textoOriginal) {
       const modulosTexto = nombresModulos.length ? `Puedes decir: ${nombresModulos.join(" o ")} para abrir un modulo. ` : "";
       hablar(`${modulosTexto}Tambien puedes decir: describir pantalla, repetir, subir o bajar volumen, subir o bajar velocidad, letra grande o pequena, o cerrar sesion.`);
     } else {
-      hablar("Puedes decir: describir pantalla, repetir, subir volumen, bajar volumen, letra grande, letra pequeña, voz rápida, lenta o normal, niño, administrador o inicio.");
+      hablar("Puedes decir: describir pantalla, repetir, subir volumen, bajar volumen, letra grande, letra pequeña, voz rápida, lenta o normal, niño o niña.");
     }
     return;
   }
@@ -178,13 +178,11 @@ function procesarComandoVoz(comando, textoOriginal) {
   if (comando.includes("inicio") || comando.includes("volver al inicio")) {
     if (window.location.pathname.startsWith("/estudiante")) {
       navegarA("/estudiante/", "Volviendo a tus modulos.");
+    } else if (window.location.pathname === "/") {
+      hablar("Ya estás en la pantalla de inicio.");
     } else {
       navegarA("/", "Volviendo al inicio.");
     }
-    return;
-  }
-  if (comando.includes("administrador") || comando.includes("admin") || comando.includes("profesor")) {
-    navegarA("/login-admin", "Entrando como administrador.");
     return;
   }
   if (comando.includes("nino") || comando.includes("nina") || comando.includes("estudiante")) {

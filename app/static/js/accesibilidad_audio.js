@@ -28,7 +28,7 @@ const ConfigAudio = {
   velocidad: 1.0,
   tamanoTexto: 0,
   ultimoTextoLeido:
-    "Bienvenido a Aprende Jugando. Presiona la barra espaciadora para hablar, o elige Niño o Administrador.",
+    "Bienvenido a Aprende Jugando. Presiona la barra espaciadora para hablar, o elige Niño o Niña.",
 };
 
 const EstadoAudio = {

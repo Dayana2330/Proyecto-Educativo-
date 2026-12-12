@@ -10,6 +10,9 @@ PERMISOS_POR_DEFECTO = {
     'administradores': True
 }
 
+# Correo del administrador principal creado por el seed inicial.
+CORREO_ADMIN_PRINCIPAL = 'admin@aprendejugando.edu.co'
+
 class Administrador(db.Model):
     __tablename__ = 'administradores'
 
@@ -21,6 +24,9 @@ class Administrador(db.Model):
     bloqueado_hasta = db.Column(db.DateTime, nullable=True)
     activo = db.Column(db.Boolean, default=True, nullable=False)
     permisos = db.Column(db.JSON, default=lambda: dict(PERMISOS_POR_DEFECTO), nullable=True)
+    # El administrador principal siempre conserva todos los permisos y no
+    # puede ser deshabilitado ni modificado por otros administradores.
+    es_principal = db.Column(db.Boolean, default=False, nullable=False)
     creado_en = db.Column(db.DateTime, default=datetime.utcnow)
 
     def set_password(self, password):
@@ -30,6 +36,9 @@ class Administrador(db.Model):
         return check_password_hash(self.password_hash, password)
 
     def obtener_permisos(self):
+        # El administrador principal tiene beneficios garantizados.
+        if self.es_principal:
+            return {clave: True for clave in PERMISOS_POR_DEFECTO}
         base = dict(PERMISOS_POR_DEFECTO)
         if isinstance(self.permisos, dict):
             base.update(self.permisos)

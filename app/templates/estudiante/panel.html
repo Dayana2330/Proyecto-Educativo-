@@ -31,6 +31,11 @@
            data-descripcion="Modulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }}"
            aria-label="Módulo {{ modulo.nombre }}">
             <div class="icono-rol" aria-hidden="true">
+                {% if modulo.imagen %}
+                <img class="imagen-modulo-tarjeta"
+                     src="{{ url_for('static', filename='uploads/modulos/' ~ modulo.imagen) }}"
+                     alt="">
+                {% else %}
                 {% set nombre = modulo.nombre|lower %}
                 {% if 'matem' in nombre %}
                 <svg viewBox="0 0 120 120">
@@ -50,6 +55,7 @@
                     <path d="M96 28H68c-8 0-14 6-14 14v50c4-4 9-6 14-6h28z" fill="none" stroke="#081C38" stroke-width="7" stroke-linejoin="round"/>
                     <circle cx="60" cy="60" r="8" fill="#081C38"/>
                 </svg>
+                {% endif %}
                 {% endif %}
             </div>
             <span class="etiqueta-rol">{{ modulo.nombre }}</span>

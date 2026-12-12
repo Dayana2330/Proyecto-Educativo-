@@ -51,7 +51,6 @@
     <main class="contenedor-principal">
         <div class="encabezado-seccion">
             <h1>Gestión de Módulos</h1>
-            <p>Crea, edita y habilita los módulos de aprendizaje</p>
         </div>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
@@ -66,7 +65,7 @@
 
         <section class="tarjeta-bloque" aria-labelledby="titulo-registrar">
             <h2 id="titulo-registrar" class="titulo-tarjeta">Registrar Nuevo Módulo</h2>
-            <form action="{{ url_for('admin.gestionar_modulos') }}" method="POST" novalidate>
+            <form action="{{ url_for('admin.gestionar_modulos') }}" method="POST" enctype="multipart/form-data" novalidate>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="grid-registro">
                     <div class="columna-datos">
@@ -83,6 +82,15 @@
                             <input type="text" id="descripcion_audio" name="descripcion_audio" class="input-simple"
                                    placeholder="Ej. Módulo de matemáticas para aprender números"
                                    value="{{ datos_form.get('descripcion_audio', '') if datos_form else '' }}" required>
+                        </div>
+                        <div class="grupo-campo">
+                            <label for="imagen">Imagen del módulo (opcional)</label>
+                            <input type="file" id="imagen" name="imagen" class="input-simple input-archivo"
+                                   accept="image/png,image/jpeg,image/gif,image/webp">
+                            <small class="ayuda-campo">PNG, JPG, JPEG, GIF o WEBP. Tamaño máximo 5 MB.</small>
+                            <div class="preview-imagen-contenedor" id="preview-nueva-imagen" hidden>
+                                <img id="preview-imagen" class="preview-imagen" alt="Vista previa de la imagen del módulo">
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -111,9 +119,16 @@
                                 {% for modulo in modulos %}
                                     <article class="tarjeta-estudiante">
                                         <div class="cabecera-estudiante">
-                                            <div>
-                                                <strong>{{ modulo.nombre }}</strong>
-                                                <p>{{ modulo.descripcion_audio }}</p>
+                                            <div class="info-modulo">
+                                                {% if modulo.imagen %}
+                                                    <img class="miniatura-modulo"
+                                                         src="{{ url_for('static', filename='uploads/modulos/' ~ modulo.imagen) }}"
+                                                         alt="Imagen del módulo {{ modulo.nombre }}">
+                                                {% endif %}
+                                                <div>
+                                                    <strong>{{ modulo.nombre }}</strong>
+                                                    <p>{{ modulo.descripcion_audio }}</p>
+                                                </div>
                                             </div>
                                             <span class="badge-estado {{ 'activo' if modulo.activo else 'inactivo' }}">
                                                 {{ 'Activo' if modulo.activo else 'Inactivo' }}
@@ -130,7 +145,8 @@
                                             <button type="button" class="btn-accion btn-editar-perfil btn-editar-modulo"
                                                     data-id="{{ modulo.id }}"
                                                     data-nombre="{{ modulo.nombre }}"
-                                                    data-descripcion="{{ modulo.descripcion_audio }}">
+                                                    data-descripcion="{{ modulo.descripcion_audio }}"
+                                                    data-imagen="{{ modulo.imagen or '' }}">
                                                 Editar
                                             </button>
                                         </div>
@@ -151,7 +167,7 @@
     <div id="modal-modulo" class="modal-fondo" hidden>
         <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-modulo">
             <h3 id="titulo-modal-modulo">Editar módulo</h3>
-            <form id="form-editar-modulo" method="POST" class="form-modal">
+            <form id="form-editar-modulo" method="POST" enctype="multipart/form-data" class="form-modal">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="q" value="{{ busqueda }}">
                 <div class="grupo-campo">
@@ -161,6 +177,15 @@
                 <div class="grupo-campo">
                     <label for="edit_descripcion_modulo">Descripción de audio</label>
                     <input type="text" id="edit_descripcion_modulo" name="descripcion_audio" class="input-simple" required>
+                </div>
+                <div class="grupo-campo">
+                    <label for="edit_imagen_modulo">Imagen del módulo (opcional)</label>
+                    <input type="file" id="edit_imagen_modulo" name="imagen" class="input-simple input-archivo"
+                           accept="image/png,image/jpeg,image/gif,image/webp">
+                    <small class="ayuda-campo">Déjala vacía para conservar la imagen actual. Máximo 5 MB.</small>
+                    <div class="preview-imagen-contenedor" id="preview-imagen-actual" hidden>
+                        <img id="edit_preview_imagen" class="preview-imagen" alt="Imagen actual del módulo">
+                    </div>
                 </div>
                 <div class="botones-modal">
                     <button type="button" id="btn-cerrar-modal-modulo" class="btn-accion btn-deshabilitar">Cancelar</button>
@@ -173,14 +198,57 @@
     <script>
         const modal = document.getElementById('modal-modulo');
         const form = document.getElementById('form-editar-modulo');
+
+        // Vista previa de la imagen que se va a subir al crear el módulo.
+        const inputNuevaImagen = document.getElementById('imagen');
+        const cajaNuevaImagen = document.getElementById('preview-nueva-imagen');
+        const vistaNuevaImagen = document.getElementById('preview-imagen');
+        if (inputNuevaImagen) {
+            inputNuevaImagen.addEventListener('change', () => {
+                const archivo = inputNuevaImagen.files && inputNuevaImagen.files[0];
+                if (!archivo) {
+                    cajaNuevaImagen.hidden = true;
+                    vistaNuevaImagen.removeAttribute('src');
+                    return;
+                }
+                vistaNuevaImagen.src = URL.createObjectURL(archivo);
+                cajaNuevaImagen.hidden = false;
+            });
+        }
+
+        // Vista previa de la imagen actual y de la nueva al editar.
+        const inputEditarImagen = document.getElementById('edit_imagen_modulo');
+        const cajaImagenActual = document.getElementById('preview-imagen-actual');
+        const vistaImagenActual = document.getElementById('edit_preview_imagen');
+
         document.querySelectorAll('.btn-editar-modulo').forEach((btn) => {
             btn.addEventListener('click', () => {
                 form.action = `/admin/modulos/${btn.dataset.id}/editar`;
                 document.getElementById('edit_nombre_modulo').value = btn.dataset.nombre || '';
                 document.getElementById('edit_descripcion_modulo').value = btn.dataset.descripcion || '';
+                inputEditarImagen.value = '';
+
+                const imagen = btn.dataset.imagen;
+                if (imagen) {
+                    vistaImagenActual.src = "{{ url_for('static', filename='uploads/modulos/') }}" + imagen;
+                    cajaImagenActual.hidden = false;
+                } else {
+                    vistaImagenActual.removeAttribute('src');
+                    cajaImagenActual.hidden = true;
+                }
                 modal.hidden = false;
             });
         });
+
+        inputEditarImagen.addEventListener('change', () => {
+            const archivo = inputEditarImagen.files && inputEditarImagen.files[0];
+            if (!archivo) {
+                return;
+            }
+            vistaImagenActual.src = URL.createObjectURL(archivo);
+            cajaImagenActual.hidden = false;
+        });
+
         document.getElementById('btn-cerrar-modal-modulo').addEventListener('click', () => { modal.hidden = true; });
         modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
     </script>

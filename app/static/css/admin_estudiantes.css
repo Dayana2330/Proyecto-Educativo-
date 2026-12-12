@@ -640,6 +640,49 @@ body {
     margin-top: 0.6rem;
 }
 
+/* Imagen representativa de los módulos */
+.input-archivo {
+    padding: 0.55rem 0.75rem;
+    background-color: #F8FAFC;
+    cursor: pointer;
+}
+
+.ayuda-campo {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+    color: #64748B;
+}
+
+.preview-imagen-contenedor {
+    margin-top: 0.7rem;
+    display: flex;
+    justify-content: center;
+}
+
+.preview-imagen {
+    max-width: 100%;
+    max-height: 160px;
+    border-radius: 12px;
+    border: 2px solid var(--gris-borde);
+    object-fit: cover;
+}
+
+.info-modulo {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+}
+
+.miniatura-modulo {
+    width: 62px;
+    height: 62px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    border: 2px solid var(--gris-borde);
+    object-fit: cover;
+}
+
 @media (max-width: 960px) {
     .grid-registro,
     .grid-registrados {

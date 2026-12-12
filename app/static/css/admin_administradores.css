@@ -466,6 +466,20 @@ body {
     background-color: #0F2D59;
 }
 
+.acciones-tres {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.btn-editar-admin {
+    background-color: var(--blanco);
+    color: var(--azul-oscuro);
+    border: 1.8px solid var(--azul-oscuro);
+}
+
+.btn-editar-admin:hover {
+    background-color: #E8EEF5;
+}
+
 /* Modal de Permisos */
 .modal-fondo {
     position: fixed;
@@ -536,6 +550,49 @@ body {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.85rem;
+}
+
+/* Administrador principal protegido */
+.badge-principal {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0.15rem 0.6rem;
+    border-radius: 50px;
+    background-color: var(--amarillo);
+    color: var(--azul-oscuro);
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    vertical-align: middle;
+}
+
+.acciones-protegidas {
+    grid-template-columns: 1fr;
+}
+
+.nota-protegida {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.62rem 1rem;
+    border-radius: 50px;
+    background-color: #F1F5F9;
+    border: 1.8px solid var(--gris-borde);
+    color: var(--texto-secundario);
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.nota-protegida svg {
+    flex-shrink: 0;
+    color: var(--azul-oscuro);
+}
+
+@media (max-width: 600px) {
+    .acciones-tres {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 900px) {

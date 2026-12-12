@@ -78,6 +78,11 @@ Verificación rápida: <http://127.0.0.1:5000/salud>
 
 > Cambiar la contraseña del administrador antes de cualquier despliegue.
 
+> El administrador `admin@aprendejugando.edu.co` es la cuenta **principal**: conserva
+> siempre todos los permisos y no puede ser deshabilitada ni modificada por otros
+> administradores. Aplica la migración `c3d4e5f6a7b8` con `db upgrade` para crear
+> la columna `es_principal`.
+
 ## Estructura
 
 ```text

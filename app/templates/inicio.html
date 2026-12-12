@@ -7,18 +7,18 @@
 {% endblock %}
 
 {% block content %}
-<section class="contenedor-inicio" aria-labelledby="titulo-principal">
+<section class="contenedor-inicio pagina-inicio" aria-labelledby="titulo-principal">
     <header class="encabezado-inicio">
         <div class="pildora-titulo" data-descripcion="Bienvenido a Aprende jugando.">
             <h1 id="titulo-principal">Aprende jugando</h1>
         </div>
-        <p class="subtitulo-inicio" data-descripcion="Selecciona quién eres: Niño o Niña, o Administrador.">
+        <p class="subtitulo-inicio" data-descripcion="Selecciona quién eres: Niño o Niña.">
             Selecciona quién eres
         </p>
     </header>
 
-    <div class="grid-roles" role="group" aria-label="Opciones de perfil">
-        <a href="/login-estudiante" id="card-nino" class="tarjeta-rol" 
+    <div class="grid-rol-principal" role="group" aria-label="Opciones de perfil">
+        <a href="/login-estudiante" id="card-nino" class="tarjeta-rol tarjeta-rol-principal"
            data-descripcion="Opción Niño o Niña. Presiona Enter o haz clic para ingresar a tus lecciones."
            aria-label="Niño o Niña">
             <div class="icono-rol" aria-hidden="true">
@@ -34,22 +34,13 @@
             </div>
             <span class="etiqueta-rol">Niño / Niña</span>
         </a>
+    </div>
 
-        <a href="/login-admin" id="card-admin" class="tarjeta-rol" 
-           data-descripcion="Opción Administrador. Exclusivo para docentes o encargados."
-           aria-label="Administrador">
-            <div class="icono-rol" aria-hidden="true">
-                <svg viewBox="0 0 120 120">
-                    <circle cx="60" cy="34" r="18" fill="none" stroke="#081C38" stroke-width="7"/>
-                    <path d="M26 78 C26 58, 94 58, 94 78" fill="none" stroke="#081C38" stroke-width="7" stroke-linecap="round"/>
-                    <rect x="30" y="64" width="60" height="38" rx="5" fill="#F8C300" stroke="#081C38" stroke-width="7"/>
-                    <line x1="20" y1="102" x2="100" y2="102" stroke="#081C38" stroke-width="7" stroke-linecap="round"/>
-                    <rect x="53" y="80" width="14" height="11" rx="2" fill="#081C38"/>
-                    <path d="M56 80 V76 A4 4 0 0 1 64 76 V80" fill="none" stroke="#081C38" stroke-width="3"/>
-                    <circle cx="60" cy="85" r="1.5" fill="#F8C300"/>
-                </svg>
-            </div>
-            <span class="etiqueta-rol">Administrador</span>
+    <div class="acciones-admin">
+        <a href="/login-admin" id="card-admin" class="btn-soy-admin"
+           data-descripcion="Acceso para administradores. Exclusivo para docentes o encargados."
+           aria-label="Soy administrador">
+            Soy administrador
         </a>
     </div>
 </section>

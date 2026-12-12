@@ -30,13 +30,23 @@ PASSWORD_ADMIN = "Admin1234*"
 
 
 def crear_administrador() -> Administrador:
-    admin = Administrador.query.filter_by(correo=CORREO_ADMIN).first()
+    # Primero se busca por la marca de principal (su correo pudo haberse
+    # actualizado desde el panel) y luego por el correo historico.
+    admin = Administrador.query.filter_by(es_principal=True).first()
+    if admin is None:
+        admin = Administrador.query.filter_by(correo=CORREO_ADMIN).first()
     if admin:
+        # Garantiza que el administrador principal siga protegido y activo.
+        if not admin.es_principal:
+            admin.es_principal = True
+        if not admin.activo:
+            admin.activo = True
         return admin
 
     admin = Administrador(
         nombre_completo="Administrador Principal",
         correo=CORREO_ADMIN,
+        es_principal=True,
     )
     admin.set_password(PASSWORD_ADMIN)
     db.session.add(admin)

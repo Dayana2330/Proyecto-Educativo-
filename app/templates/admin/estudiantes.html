@@ -83,13 +83,15 @@
                     <!-- Columna Izquierda: Datos del estudiante y acudiente -->
                     <div class="columna-datos">
                         <div class="grupo-campo">
-                            <label for="nombre_completo">Nombre completo del estudiante</label>
+                            <label for="nombre_completo">Nombre completo del estudiante (nombre y apellido)</label>
                             <div class="input-con-icono">
                                 <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
                                     <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
                                 </svg>
                                 <input type="text" id="nombre_completo" name="nombre_completo"
+                                       class="input-solo-letras"
                                        placeholder="Ej. Sofía Ramírez"
+                                       maxlength="100" autocomplete="off"
                                        value="{{ datos_form.get('nombre_completo', '') if datos_form else '' }}" required>
                             </div>
                         </div>
@@ -108,13 +110,15 @@
                         </div>
 
                         <div class="grupo-campo">
-                            <label for="nombre_acudiente">Nombre completo del acudiente</label>
+                            <label for="nombre_acudiente">Nombre completo del acudiente (nombre y apellido)</label>
                             <div class="input-con-icono">
                                 <svg class="icono-input" viewBox="0 0 24 24" aria-hidden="true">
                                     <path fill="currentColor" d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
                                 </svg>
                                 <input type="text" id="nombre_acudiente" name="nombre_acudiente"
+                                       class="input-solo-letras"
                                        placeholder="Ej. Laura Gómez"
+                                       maxlength="100" autocomplete="off"
                                        value="{{ datos_form.get('nombre_acudiente', '') if datos_form else '' }}" required>
                             </div>
                         </div>
@@ -153,7 +157,7 @@
                                 <button type="button" id="btn-bajar-letra" class="btn-step" aria-label="Disminuir tamaño de letra">▼</button>
                                 <span id="valor-letra" class="valor-step">20 pt</span>
                                 <button type="button" id="btn-subir-letra" class="btn-step" aria-label="Aumentar tamaño de letra">▲</button>
-                                <span class="rango-info">Rango: 20 pt – 32 pt</span>
+                                <span class="rango-info">Rango: 16 pt – 32 pt</span>
                             </div>
                         </div>
 
@@ -248,7 +252,7 @@
                                                     data-letra="{{ est.tamano_letra }}"
                                                     data-volumen="{{ est.volumen_audio }}"
                                                     data-velocidad="{{ est.velocidad_audio }}">
-                                                Editar / Accesibilidad
+                                                Editar datos y configuración
                                             </button>
                                         </div>
                                     </article>
@@ -272,14 +276,15 @@
     <!-- MODAL PARA EDITAR ESTUDIANTE Y ACCESIBILIDAD -->
     <div id="modal-estudiante" class="modal-fondo" hidden>
         <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-est">
-            <h3 id="titulo-modal-est">Editar Estudiante y Accesibilidad</h3>
+            <h3 id="titulo-modal-est">Editar Datos y Configuración</h3>
             <form id="form-editar-estudiante" method="POST" class="form-modal">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="q" value="{{ busqueda }}">
 
                 <div class="grupo-campo">
-                    <label for="edit_nombre">Nombre del estudiante</label>
-                    <input type="text" id="edit_nombre" name="nombre_completo" class="input-simple" required>
+                    <label for="edit_nombre">Nombre del estudiante (nombre y apellido)</label>
+                    <input type="text" id="edit_nombre" name="nombre_completo" class="input-simple input-solo-letras"
+                           maxlength="100" autocomplete="off" required>
                 </div>
 
                 <div class="grupo-campo">
@@ -289,8 +294,9 @@
                 </div>
 
                 <div class="grupo-campo">
-                    <label for="edit_acudiente">Nombre del acudiente</label>
-                    <input type="text" id="edit_acudiente" name="nombre_acudiente" class="input-simple" required>
+                    <label for="edit_acudiente">Nombre del acudiente (nombre y apellido)</label>
+                    <input type="text" id="edit_acudiente" name="nombre_acudiente" class="input-simple input-solo-letras"
+                           maxlength="100" autocomplete="off" required>
                 </div>
 
                 <div class="grupo-campo">
@@ -303,8 +309,8 @@
 
                 <div class="grid-modal-numeros">
                     <div class="grupo-campo">
-                        <label for="edit_letra">Letra (20–32 pt)</label>
-                        <input type="number" id="edit_letra" name="tamano_letra" min="20" max="32" step="2" class="input-simple">
+                        <label for="edit_letra">Letra (16–32 pt)</label>
+                        <input type="number" id="edit_letra" name="tamano_letra" min="16" max="32" step="2" class="input-simple">
                     </div>
                     <div class="grupo-campo">
                         <label for="edit_volumen">Volumen (%)</label>
@@ -325,6 +331,16 @@
     </div>
 
     <script>
+        // 0. Los nombres solo aceptan letras, espacios, guiones y apóstrofes.
+        document.querySelectorAll('.input-solo-letras').forEach(input => {
+            input.addEventListener('input', () => {
+                const limpio = input.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'-]/g, '');
+                if (limpio !== input.value) {
+                    input.value = limpio;
+                }
+            });
+        });
+
         // 1. Selector de Tema/Contraste
         const inputTema = document.getElementById('tema_contraste');
         document.querySelectorAll('.btn-tema').forEach(btn => {
@@ -335,13 +351,13 @@
             });
         });
 
-        // 2. Stepper de Tamaño de Letra (20 pt a 32 pt)
+        // 2. Stepper de Tamaño de Letra (16 pt a 32 pt)
         const inputLetra = document.getElementById('tamano_letra');
         const textoLetra = document.getElementById('valor-letra');
-        let tamanoActual = 20;
+        let tamanoActual = parseInt(inputLetra.value, 10) || 20;
 
         document.getElementById('btn-bajar-letra').addEventListener('click', () => {
-            if (tamanoActual > 20) {
+            if (tamanoActual > 16) {
                 tamanoActual -= 2;
                 inputLetra.value = tamanoActual;
                 textoLetra.textContent = `${tamanoActual} pt`;

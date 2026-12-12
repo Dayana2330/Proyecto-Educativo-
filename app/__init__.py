@@ -51,4 +51,11 @@ def create_app(config_class: type = Config):
         db.session.rollback()
         return render_template("errors/500.html"), 500
 
+    @app.errorhandler(413)
+    def archivo_muy_grande(error):
+        from flask import flash, redirect, request, url_for
+
+        flash("La imagen supera el tamaño máximo permitido (5 MB).", "error")
+        return redirect(request.referrer or url_for("admin.gestionar_modulos"))
+
     return app

@@ -26,6 +26,11 @@
 <section class="contenedor-modulo" aria-labelledby="titulo-modulo"
          data-descripcion-pantalla="Estás en el módulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }}. En la parte superior está el nombre del módulo. Debajo encontrarás el botón Volver a módulos y luego la lista de actividades. Para cada actividad puedes ver su nivel y si está aprobada, pendiente o bloqueada. Si una actividad está disponible, usa el botón Comenzar o Repetir para entrar. Las actividades bloqueadas se desbloquean cuando apruebas el nivel anterior con 80 por ciento o más. En la parte inferior tienes los botones de ajuste: Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
   <header class="encabezado-inicio">
+    {% if modulo.imagen %}
+    <img class="imagen-modulo-cabecera"
+         src="{{ url_for('static', filename='uploads/modulos/' ~ modulo.imagen) }}"
+         alt="Imagen del módulo {{ modulo.nombre }}">
+    {% endif %}
     <div class="pildora-titulo" data-descripcion="Módulo {{ modulo.nombre }}.">
       <h1 id="titulo-modulo">{{ modulo.nombre }}</h1>
     </div>
