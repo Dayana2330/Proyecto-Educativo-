@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Video {{ modulo.nombre }} - Aprende Jugando{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/inicio.css') }}">
+<style>
+  .contenedor-leccion { max-width: 1100px; margin: 0.5rem auto; width: 100%; }
+  .contenedor-leccion .encabezado-inicio { gap: 0.3rem; }
+  .contenedor-leccion .pildora-titulo { padding: 0.35rem 1.6rem; }
+  .contenedor-leccion #titulo-leccion { font-size: calc(2rem * var(--factor-escala)); }
+  .tarjeta-leccion { border: 3px solid rgba(248,195,0,0.75); border-radius: 20px; padding: 1rem; background: rgba(255,255,255,0.04); margin-top: 0.6rem; }
+  .video-leccion { width: 100%; max-height: 46vh; min-height: 240px; border-radius: 14px; background: #000; }
+  .video-marco { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 14px; background: #000; }
+  .acciones-leccion { margin-top: 1.2rem; display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; }
+  .controles-video { margin-top: 0.5rem; margin-bottom: 1rem; display: flex; justify-content: center; gap: 0.8rem; flex-wrap: wrap; }
+  .btn-actividad { border-radius: 16px; padding: 0.9rem 1.4rem; font-size: calc(1.05rem * var(--factor-escala)); font-weight: 800; text-decoration: none; border: 3px solid var(--color-amarillo); background: var(--color-amarillo); color: #081C38; display: inline-block; cursor: pointer; }
+  .btn-actividad.secundario { background: transparent; color: #FFFFFF; }
+  .texto-leccion { margin-top: 0.8rem; font-size: calc(1.05rem * var(--factor-escala)); text-align: center; line-height: 1.6; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="contenedor-leccion" aria-labelledby="titulo-leccion"
+         data-descripcion-pantalla="En la parte más alta y al centro de la pantalla está el título &quot;Video de {{ modulo.nombre }}&quot;, y justo debajo se encuentra un recuadro grande con el video llamado &quot;{{ video_titulo }}&quot;, arriba de este video están dos botones grandes: a la izquierda &quot;Reproducir / Pausar&quot; y a la derecha &quot;Repetir video&quot;, mientras que justo debajo del video hay otros dos botones grandes: a la izquierda &quot;Volver a módulos&quot; y a la derecha &quot;Empezar actividades&quot;; finalmente, en la parte más baja de la pantalla, hay una fila con cuatro botones grandes ordenados de izquierda a derecha que son &quot;Volumen&quot;, &quot;Velocidad de voz&quot;, &quot;Tamaño del texto&quot; y &quot;Comandos de voz&quot;.">
+  <header class="encabezado-inicio">
+    <div class="pildora-titulo" data-descripcion="Video del modulo {{ modulo.nombre }}.">
+      <h1 id="titulo-leccion">Video de {{ modulo.nombre }}</h1>
+    </div>
+  </header>
+
+  <div class="tarjeta-leccion">
+    {% if not es_youtube %}
+    <div class="controles-video" aria-label="Controles del video">
+      <button type="button" id="btn-video-play" class="btn-actividad"
+              data-descripcion="Reproducir o pausar el video de {{ modulo.nombre }}.">Reproducir / Pausar</button>
+      <button type="button" id="btn-video-repetir" class="btn-actividad secundario"
+              data-descripcion="Repetir el video desde el inicio.">Repetir video</button>
+    </div>
+    {% endif %}
+
+    {% if es_youtube %}
+      <iframe class="video-marco"
+              src="{{ video_embed_url }}"
+              title="Video de {{ modulo.nombre }}"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+              data-descripcion="Video {{ video_titulo }} del modulo {{ modulo.nombre }}."></iframe>
+      <p class="texto-leccion" data-descripcion="Este video es de YouTube. Usa el boton de reproducir del video para iniciarlo. Cuando termines, pulsa Empezar actividades.">
+        Usa el boton de reproducir del video. Cuando termines, pulsa <strong>Empezar actividades</strong>.
+      </p>
+    {% else %}
+      <video id="video-leccion" class="video-leccion" controls preload="metadata"
+             data-descripcion="Video {{ video_titulo }} del modulo {{ modulo.nombre }}.">
+        <source src="{{ video_url }}" type="video/mp4">
+        Tu navegador no pudo reproducir el video.
+      </video>
+    {% endif %}
+
+    <div class="acciones-leccion">
+      <a class="btn-actividad secundario" href="{{ url_for('estudiante.panel') }}"
+         data-descripcion="Volver a la seleccion de modulos.">Volver a modulos</a>
+      <a class="btn-actividad" id="btn-empezar-actividades" href="{{ url_for('estudiante.ver_modulo', modulo_id=modulo.id) }}"
+         data-descripcion="Empezar actividades del modulo {{ modulo.nombre }}.">Empezar actividades</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const video = document.getElementById("video-leccion");
+    const btnPlay = document.getElementById("btn-video-play");
+    const btnRepetir = document.getElementById("btn-video-repetir");
+
+    function pausarVoz() {
+      if (typeof detenerVozActual === "function") {
+        detenerVozActual();
+      } else if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function setVideoReproduciendo(valor) {
+      if (window.EstadoAudio) {
+        window.EstadoAudio.videoReproduciendo = Boolean(valor);
+      }
+    }
+
+    if (!video) return;
+
+    video.addEventListener("play", () => {
+      pausarVoz();
+      setVideoReproduciendo(true);
+      if (btnPlay) btnPlay.textContent = "Pausar video";
+    });
+
+    video.addEventListener("pause", () => {
+      setVideoReproduciendo(false);
+      if (btnPlay) btnPlay.textContent = "Reproducir video";
+    });
+
+    video.addEventListener("ended", () => {
+      setVideoReproduciendo(false);
+      if (btnPlay) btnPlay.textContent = "Reproducir video";
+    });
+
+    if (btnPlay) {
+      btnPlay.addEventListener("click", () => {
+        if (video.paused) {
+          pausarVoz();
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      });
+    }
+
+    if (btnRepetir) {
+      btnRepetir.addEventListener("click", () => {
+        pausarVoz();
+        video.currentTime = 0;
+        video.play().catch(() => {});
+      });
+    }
+  });
+</script>
+{% endblock %}

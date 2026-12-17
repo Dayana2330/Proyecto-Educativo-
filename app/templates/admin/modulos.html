@@ -83,6 +83,14 @@
                                    placeholder="Ej. Módulo de matemáticas para aprender números"
                                    value="{{ datos_form.get('descripcion_audio', '') if datos_form else '' }}" required>
                         </div>
+
+                        <div class="grupo-campo">
+                            <label for="video_leccion">Video de leccion (opcional)</label>
+                            <input type="text" id="video_leccion" name="video_leccion" class="input-simple"
+                                   placeholder="https://.../video.mp4 o /static/videos/modulo.mp4"
+                                   value="{{ datos_form.get('video_leccion', '') if datos_form else '' }}">
+                            <small class="ayuda-campo">URL directa .mp4 o ruta local. Se mostrara antes de las actividades.</small>
+                        </div>
                         <div class="grupo-campo">
                             <label for="imagen">Imagen del módulo (opcional)</label>
                             <input type="file" id="imagen" name="imagen" class="input-simple input-archivo"
@@ -146,7 +154,8 @@
                                                     data-id="{{ modulo.id }}"
                                                     data-nombre="{{ modulo.nombre }}"
                                                     data-descripcion="{{ modulo.descripcion_audio }}"
-                                                    data-imagen="{{ modulo.imagen or '' }}">
+                                                    data-imagen="{{ modulo.imagen or '' }}"
+                                                    data-video="{{ modulo.video_leccion or '' }}">
                                                 Editar
                                             </button>
                                         </div>
@@ -177,6 +186,12 @@
                 <div class="grupo-campo">
                     <label for="edit_descripcion_modulo">Descripción de audio</label>
                     <input type="text" id="edit_descripcion_modulo" name="descripcion_audio" class="input-simple" required>
+                </div>
+                <div class="grupo-campo">
+                    <label for="edit_video_leccion">Video de leccion (opcional)</label>
+                    <input type="text" id="edit_video_leccion" name="video_leccion" class="input-simple"
+                           placeholder="https://.../video.mp4 o /static/videos/modulo.mp4">
+                    <small class="ayuda-campo">URL directa .mp4 o ruta local. Dejalo vacio para quitarlo.</small>
                 </div>
                 <div class="grupo-campo">
                     <label for="edit_imagen_modulo">Imagen del módulo (opcional)</label>
@@ -226,6 +241,7 @@
                 form.action = `/admin/modulos/${btn.dataset.id}/editar`;
                 document.getElementById('edit_nombre_modulo').value = btn.dataset.nombre || '';
                 document.getElementById('edit_descripcion_modulo').value = btn.dataset.descripcion || '';
+                document.getElementById('edit_video_leccion').value = btn.dataset.video || '';
                 inputEditarImagen.value = '';
 
                 const imagen = btn.dataset.imagen;

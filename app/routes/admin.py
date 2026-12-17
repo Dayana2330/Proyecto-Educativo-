@@ -460,8 +460,9 @@ def gestionar_modulos():
     if request.method == 'POST':
         nombre = (request.form.get('nombre') or '').strip()
         descripcion_audio = (request.form.get('descripcion_audio') or '').strip()
+        video_leccion = (request.form.get('video_leccion') or '').strip() or None
         archivo_imagen = request.files.get('imagen')
-        datos_form = {'nombre': nombre, 'descripcion_audio': descripcion_audio}
+        datos_form = {'nombre': nombre, 'descripcion_audio': descripcion_audio, 'video_leccion': video_leccion or ''}
 
         if not nombre or not descripcion_audio:
             flash('El nombre y la descripción de audio son obligatorios.', 'error')
@@ -476,6 +477,7 @@ def gestionar_modulos():
                     nombre=nombre,
                     descripcion_audio=descripcion_audio,
                     imagen=imagen,
+                    video_leccion=video_leccion,
                     activo=True,
                 ))
                 db.session.commit()
@@ -521,6 +523,7 @@ def editar_modulo(modulo_id):
     busqueda = (request.form.get('q') or '').strip()
     nombre = (request.form.get('nombre') or '').strip()
     descripcion_audio = (request.form.get('descripcion_audio') or '').strip()
+    video_leccion = (request.form.get('video_leccion') or '').strip() or None
     archivo_imagen = request.files.get('imagen')
 
     if not nombre or not descripcion_audio:
@@ -540,6 +543,7 @@ def editar_modulo(modulo_id):
 
     modulo.nombre = nombre
     modulo.descripcion_audio = descripcion_audio
+    modulo.video_leccion = video_leccion
     db.session.commit()
     flash(f'Módulo "{modulo.nombre}" actualizado.', 'exito')
     return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))

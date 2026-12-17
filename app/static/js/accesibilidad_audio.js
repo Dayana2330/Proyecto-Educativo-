@@ -1,7 +1,7 @@
 /**
  * Accesibilidad de audio y lectura (RF01, RF02, RF03).
  * - Lectura por voz (Web Speech API)
- * - Control de volumen, velocidad y tamaño de texto
+ * - Control de volumen, velocidad y tamano de texto
  * - Persistencia local de preferencias
  */
 const STORAGE_KEY = "aj_preferencias_accesibilidad";
@@ -15,17 +15,20 @@ const LIMITES = {
   volumenPaso: 0.25,
   velocidadMin: 0.5,
   velocidadMax: 2,
+  tonoMin: 0.8,
+  tonoMax: 1.6,
 };
 
 const VELOCIDADES = {
-  lenta: { valor: 0.7, etiqueta: "lenta" },
-  normal: { valor: 1.0, etiqueta: "normal" },
-  rapida: { valor: 1.5, etiqueta: "rapida" },
+  lenta: { valor: 0.85, etiqueta: "lenta" },
+  normal: { valor: 1.05, etiqueta: "normal" },
+  rapida: { valor: 1.25, etiqueta: "rapida" },
 };
 
 const ConfigAudio = {
   volumen: 0.5,
-  velocidad: 1.0,
+  velocidad: 1.05,
+  tono: 1.25,
   tamanoTexto: 0,
   ultimoTextoLeido:
     "Bienvenido a Aprende Jugando. Presiona la barra espaciadora para hablar, o elige Niño o Niña.",
@@ -34,6 +37,16 @@ const ConfigAudio = {
 const EstadoAudio = {
   descripcionEnCurso: false,
   vozToken: 0,
+  audioActual: null,
+  fetchActual: null,
+  cacheVoz: new Map(),
+  videoReproduciendo: false,
+};
+window.EstadoAudio = EstadoAudio;
+
+const VozConfig = {
+  voz: null,
+  lista: [],
 };
 
 function clamp(valor, minimo, maximo) {
@@ -48,6 +61,7 @@ function guardarPreferencias() {
   const preferencias = {
     volumen: ConfigAudio.volumen,
     velocidad: ConfigAudio.velocidad,
+    tono: ConfigAudio.tono,
     tamanoTexto: ConfigAudio.tamanoTexto,
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(preferencias));
@@ -62,13 +76,73 @@ function cargarPreferencias() {
       ConfigAudio.volumen = clamp(redondear(guardadas.volumen), LIMITES.volumenMin, LIMITES.volumenMax);
     }
     if (typeof guardadas.velocidad === "number") {
-      ConfigAudio.velocidad = clamp(redondear(guardadas.velocidad), LIMITES.velocidadMin, LIMITES.velocidadMax);
+      const v = clamp(redondear(guardadas.velocidad), LIMITES.velocidadMin, LIMITES.velocidadMax);
+      // Migra valor por defecto anterior (sonaba lento).
+      ConfigAudio.velocidad = (v === 0.95) ? 1.05 : v;
+    }
+    if (typeof guardadas.tono === "number") {
+      const tono = clamp(redondear(guardadas.tono), LIMITES.tonoMin, LIMITES.tonoMax);
+      // Migra valor por defecto anterior.
+      ConfigAudio.tono = (tono === 1.15) ? 1.25 : tono;
     }
     if (typeof guardadas.tamanoTexto === "number") {
       ConfigAudio.tamanoTexto = clamp(Math.round(guardadas.tamanoTexto), 0, TEXTO_CLASES.length - 1);
     }
   } catch (_error) {
     // Si hay datos corruptos, se usan valores por defecto.
+  }
+}
+
+function elegirVozAmigable(voces) {
+  const espanol = voces.filter((v) => (v.lang || "").toLowerCase().startsWith("es"));
+  const candidatas = espanol.length ? espanol : voces;
+
+  const puntuacion = (v) => {
+    const nombre = `${v.name || ""} ${v.voiceURI || ""}`.toLowerCase();
+    const lang = (v.lang || "").toLowerCase();
+    let p = 0;
+
+    if (lang.startsWith("es")) p += 10;
+    if (lang === "es-mx" || lang === "es-us" || lang === "es-419" || lang === "es-co") p += 6;
+    if (lang === "es-es") p += 3;
+
+    // Voces que suelen sonar mas naturales/menos roboticas.
+    if (nombre.includes("google")) p += 8;
+    if (nombre.includes("natural") || nombre.includes("neural") || nombre.includes("online")) p += 8;
+
+    // Nombres comunes en Windows con sonido claro y amable.
+    if (nombre.includes("elvira")) p += 8;
+    if (nombre.includes("dalia")) p += 8;
+    if (nombre.includes("sabina")) p += 6;
+    if (nombre.includes("paulina")) p += 5;
+    if (nombre.includes("helena")) p += 4;
+    if (nombre.includes("laura")) p += 4;
+    if (nombre.includes("sofia")) p += 3;
+
+    // Si hay alternativas, evitar voces de escritorio antiguas.
+    if (nombre.includes("desktop") && candidatas.length > 1) p -= 2;
+    if (v.localService === false) p += 1;
+
+    return p;
+  };
+
+  return [...candidatas].sort((a, b) => puntuacion(b) - puntuacion(a))[0] || null;
+}
+
+function cargarVozAmigable() {
+  if (!("speechSynthesis" in window)) return;
+  const voces = window.speechSynthesis.getVoices() || [];
+  if (!voces.length) return;
+  VozConfig.lista = voces;
+  VozConfig.voz = elegirVozAmigable(voces);
+}
+
+function asegurarVozLista() {
+  if (!("speechSynthesis" in window)) return;
+  cargarVozAmigable();
+  if (!VozConfig._registrado) {
+    VozConfig._registrado = true;
+    window.speechSynthesis.addEventListener("voiceschanged", cargarVozAmigable);
   }
 }
 
@@ -89,14 +163,123 @@ function textoParaVoz(texto) {
     .replace(/__ENIE__/g, "Ñ");
 }
 
-function hablar(texto, guardarComoUltimo = true, callbackAlTerminar = null, opciones = {}) {
+function detenerVozActual() {
+  EstadoAudio.vozToken++;
+  EstadoAudio.descripcionEnCurso = false;
+  if (EstadoAudio.fetchActual) {
+    try { EstadoAudio.fetchActual.abort(); } catch (_e) {}
+    EstadoAudio.fetchActual = null;
+  }
+  if (EstadoAudio.audioActual) {
+    try {
+      EstadoAudio.audioActual.pause();
+      EstadoAudio.audioActual.src = "";
+    } catch (_e) {}
+    EstadoAudio.audioActual = null;
+  }
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+function hablarConNavegador(mensajeTexto, tokenActual, callbackAlTerminar, opciones) {
   if (!("speechSynthesis" in window)) {
-    if (callbackAlTerminar) callbackAlTerminar();
+    if (tokenActual === EstadoAudio.vozToken) {
+      if (opciones.esDescripcion) EstadoAudio.descripcionEnCurso = false;
+      if (callbackAlTerminar) callbackAlTerminar();
+    }
     return;
   }
 
-  // Cualquier voz nueva interrumpe la anterior para evitar superposición.
-  window.speechSynthesis.cancel();
+  asegurarVozLista();
+  const mensaje = new SpeechSynthesisUtterance(textoParaVoz(mensajeTexto));
+  if (VozConfig.voz) {
+    mensaje.voice = VozConfig.voz;
+    mensaje.lang = VozConfig.voz.lang || "es-ES";
+  } else {
+    mensaje.lang = "es-ES";
+  }
+  mensaje.volume = ConfigAudio.volumen;
+  mensaje.rate = ConfigAudio.velocidad;
+  mensaje.pitch = clamp(ConfigAudio.tono, LIMITES.tonoMin, LIMITES.tonoMax);
+
+  const finalizar = () => {
+    if (tokenActual !== EstadoAudio.vozToken) return;
+    if (opciones.esDescripcion) EstadoAudio.descripcionEnCurso = false;
+    if (callbackAlTerminar) callbackAlTerminar();
+  };
+
+  mensaje.onend = finalizar;
+  mensaje.onerror = finalizar;
+  window.speechSynthesis.speak(mensaje);
+}
+
+async function hablarConServidor(mensajeTexto, tokenActual, callbackAlTerminar, opciones) {
+  const clave = `${ConfigAudio.velocidad}|${ConfigAudio.tono}|${mensajeTexto}`;
+  let blob = EstadoAudio.cacheVoz.get(clave);
+
+  if (!blob) {
+    const controlador = new AbortController();
+    EstadoAudio.fetchActual = controlador;
+    const respuesta = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: mensajeTexto,
+        rate: ConfigAudio.velocidad,
+        pitch: ConfigAudio.tono,
+      }),
+      signal: controlador.signal,
+    });
+    if (EstadoAudio.fetchActual === controlador) EstadoAudio.fetchActual = null;
+    if (!respuesta.ok) throw new Error("tts http " + respuesta.status);
+
+    blob = await respuesta.blob();
+    if (blob && blob.size > 0) {
+      EstadoAudio.cacheVoz.set(clave, blob);
+      if (EstadoAudio.cacheVoz.size > 150) {
+        const primera = EstadoAudio.cacheVoz.keys().next().value;
+        EstadoAudio.cacheVoz.delete(primera);
+      }
+    }
+  }
+
+  if (tokenActual !== EstadoAudio.vozToken) return;
+  if (!blob || blob.size === 0) throw new Error("audio vacio");
+
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  audio.volume = ConfigAudio.volumen;
+  EstadoAudio.audioActual = audio;
+
+  const finalizar = () => {
+    URL.revokeObjectURL(url);
+    if (EstadoAudio.audioActual === audio) EstadoAudio.audioActual = null;
+    if (tokenActual !== EstadoAudio.vozToken) return;
+    if (opciones.esDescripcion) EstadoAudio.descripcionEnCurso = false;
+    if (callbackAlTerminar) callbackAlTerminar();
+  };
+
+  audio.onended = finalizar;
+  audio.onerror = () => {
+    URL.revokeObjectURL(url);
+    if (EstadoAudio.audioActual === audio) EstadoAudio.audioActual = null;
+    if (tokenActual !== EstadoAudio.vozToken) return;
+    // Fallback a voz del navegador si falla la reproduccion.
+    hablarConNavegador(mensajeTexto, tokenActual, callbackAlTerminar, opciones);
+  };
+
+  await audio.play();
+}
+
+function hablar(texto, guardarComoUltimo = true, callbackAlTerminar = null, opciones = {}) {
+  // No superponer la voz del sistema mientras se reproduce un video de leccion.
+  if (EstadoAudio.videoReproduciendo && !opciones.forzarDuranteVideo) {
+    if (callbackAlTerminar) callbackAlTerminar();
+    return;
+  }
+  // Cualquier voz nueva interrumpe la anterior para evitar superposicion.
+  detenerVozActual();
   const tokenActual = ++EstadoAudio.vozToken;
   EstadoAudio.descripcionEnCurso = Boolean(opciones.esDescripcion);
 
@@ -113,24 +296,11 @@ function hablar(texto, guardarComoUltimo = true, callbackAlTerminar = null, opci
 
   anunciar(mensajeTexto);
 
-  const mensaje = new SpeechSynthesisUtterance(textoParaVoz(mensajeTexto));
-  mensaje.lang = "es-ES";
-  mensaje.volume = ConfigAudio.volumen;
-  mensaje.rate = ConfigAudio.velocidad;
-
-  const finalizar = () => {
-    // Ignora callbacks viejos si ya se inició otra locución.
+  // Voz unica del sistema (servidor). Si falla, usa voz del navegador.
+  hablarConServidor(mensajeTexto, tokenActual, callbackAlTerminar, opciones).catch(() => {
     if (tokenActual !== EstadoAudio.vozToken) return;
-    if (opciones.esDescripcion) {
-      EstadoAudio.descripcionEnCurso = false;
-    }
-    if (callbackAlTerminar) callbackAlTerminar();
-  };
-
-  mensaje.onend = finalizar;
-  mensaje.onerror = finalizar;
-
-  window.speechSynthesis.speak(mensaje);
+    hablarConNavegador(mensajeTexto, tokenActual, callbackAlTerminar, opciones);
+  });
 }
 
 function porcentajeVolumen() {
@@ -161,7 +331,7 @@ function actualizarTextoBotonVelocidad() {
 
 function subirVolumen() {
   if (ConfigAudio.volumen >= LIMITES.volumenMax) {
-    hablar("El volumen ya está al máximo, 100 por ciento.");
+    hablar("El volumen ya esta al maximo, 100 por ciento.");
     return;
   }
   ConfigAudio.volumen = clamp(redondear(ConfigAudio.volumen + LIMITES.volumenPaso), LIMITES.volumenMin, LIMITES.volumenMax);
@@ -172,7 +342,7 @@ function subirVolumen() {
 
 function bajarVolumen() {
   if (ConfigAudio.volumen <= LIMITES.volumenMin) {
-    hablar("El volumen ya está en el mínimo audible, 25 por ciento.");
+    hablar("El volumen ya esta en el minimo audible, 25 por ciento.");
     return;
   }
   ConfigAudio.volumen = clamp(redondear(ConfigAudio.volumen - LIMITES.volumenPaso), LIMITES.volumenMin, LIMITES.volumenMax);
@@ -186,7 +356,7 @@ function establecerVelocidad(modo) {
   ConfigAudio.velocidad = seleccion.valor;
   actualizarTextoBotonVelocidad();
   guardarPreferencias();
-  hablar(`Audiodescripción ${seleccion.etiqueta} activada.`);
+  hablar(`Audiodescripcion ${seleccion.etiqueta} activada.`);
 }
 
 function subirVelocidad() {
@@ -194,7 +364,7 @@ function subirVelocidad() {
   const actual = orden.findIndex((modo) => VELOCIDADES[modo].valor === ConfigAudio.velocidad);
   const indice = actual === -1 ? 1 : actual;
   if (indice >= orden.length - 1) {
-    hablar("La velocidad ya est\u00e1 en la m\u00e1s r\u00e1pida.");
+    hablar("La velocidad ya esta en la mas rapida.");
     return;
   }
   establecerVelocidad(orden[indice + 1]);
@@ -205,7 +375,7 @@ function bajarVelocidad() {
   const actual = orden.findIndex((modo) => VELOCIDADES[modo].valor === ConfigAudio.velocidad);
   const indice = actual === -1 ? 1 : actual;
   if (indice <= 0) {
-    hablar("La velocidad ya est\u00e1 en la m\u00e1s lenta.");
+    hablar("La velocidad ya esta en la mas lenta.");
     return;
   }
   establecerVelocidad(orden[indice - 1]);
@@ -218,43 +388,45 @@ function aplicarClaseTamano() {
   const btnTamano = document.getElementById("btn-tamano-texto");
   const nombre = TEXTO_NOMBRES[ConfigAudio.tamanoTexto];
   if (btnTamano) {
-    btnTamano.setAttribute("data-descripcion", `Cambiar tamaño del texto. Tamaño actual ${nombre}.`);
+    btnTamano.setAttribute("data-descripcion", `Cambiar tamano del texto. Tamano actual ${nombre}.`);
   }
   return nombre;
 }
 
 function aumentarTamanoTexto() {
   if (ConfigAudio.tamanoTexto >= TEXTO_CLASES.length - 1) {
-    hablar("La letra ya está en el tamaño más grande.");
+    hablar("La letra ya esta en el tamano mas grande.");
     return;
   }
   ConfigAudio.tamanoTexto += 1;
   const nombre = aplicarClaseTamano();
   guardarPreferencias();
-  hablar(`Letra aumentada a tamaño ${nombre}.`);
+  hablar(`Letra aumentada a tamano ${nombre}.`);
 }
 
 function disminuirTamanoTexto() {
   if (ConfigAudio.tamanoTexto <= 0) {
-    hablar("La letra ya está en el tamaño normal.");
+    hablar("La letra ya esta en el tamano normal.");
     return;
   }
   ConfigAudio.tamanoTexto -= 1;
   const nombre = aplicarClaseTamano();
   guardarPreferencias();
-  hablar(`Letra reducida a tamaño ${nombre}.`);
+  hablar(`Letra reducida a tamano ${nombre}.`);
 }
 
 function restablecerTamanoTexto() {
   ConfigAudio.tamanoTexto = 0;
   const nombre = aplicarClaseTamano();
   guardarPreferencias();
-  hablar(`Letra en tamaño ${nombre}.`);
+  hablar(`Letra en tamano ${nombre}.`);
 }
 
 function obtenerDescripcionElemento(elemento) {
   return (elemento.getAttribute("data-descripcion") || elemento.getAttribute("aria-label") || "").trim();
 }
+
+window.detenerVozActual = detenerVozActual;
 
 function describirPantalla() {
   const contenedor = document.querySelector("main [data-descripcion-pantalla]") || document.querySelector("main");
@@ -268,7 +440,7 @@ function describirPantalla() {
   const partes = [];
   const titulo = document.querySelector("main h1, main h2");
   if (titulo) {
-    partes.push(`Estás en: ${titulo.textContent.trim()}.`);
+    partes.push(`Estas en: ${titulo.textContent.trim()}.`);
   }
 
   const descripciones = Array.from(document.querySelectorAll("main [data-descripcion]"))
@@ -279,14 +451,14 @@ function describirPantalla() {
   if (unicas.length > 0) {
     partes.push(unicas.join(" "));
   } else {
-    partes.push("Usa la barra inferior para ajustar volumen, velocidad, tamaño de texto o activar comandos de voz.");
+    partes.push("Usa la barra inferior para ajustar volumen, velocidad, tamano de texto o activar comandos de voz.");
   }
 
   hablar(partes.join(" "), true, null, { esDescripcion: true });
 }
 
 function leerElementoPorFoco(elemento) {
-  // Evita superposición: durante la descripción de pantalla no se leen elementos por mouse/foco.
+  // Evita superposicion: durante la descripcion de pantalla no se leen elementos por mouse/foco.
   if (EstadoAudio.descripcionEnCurso) return;
   const texto = obtenerDescripcionElemento(elemento);
   if (!texto) return;
@@ -330,7 +502,7 @@ function configurarControles() {
       ConfigAudio.tamanoTexto = (ConfigAudio.tamanoTexto + 1) % TEXTO_CLASES.length;
       const nombre = aplicarClaseTamano();
       guardarPreferencias();
-      hablar(`Tamaño de texto ${nombre}.`);
+      hablar(`Tamano de texto ${nombre}.`);
     });
   }
 }
@@ -350,12 +522,40 @@ function anunciarMensajesFlash() {
   }, 350);
 }
 
+async function precargarVocesPantalla() {
+  const textos = Array.from(document.querySelectorAll("[data-descripcion]"))
+    .map(obtenerDescripcionElemento)
+    .filter(Boolean);
+  const unicos = [...new Set(textos)].slice(0, 20);
+  for (const texto of unicos) {
+    const clave = `${ConfigAudio.velocidad}|${ConfigAudio.tono}|${texto}`;
+    if (EstadoAudio.cacheVoz.has(clave)) continue;
+    try {
+      const respuesta = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: texto, rate: ConfigAudio.velocidad, pitch: ConfigAudio.tono }),
+      });
+      if (!respuesta.ok) continue;
+      const blob = await respuesta.blob();
+      if (blob && blob.size > 0) {
+        EstadoAudio.cacheVoz.set(clave, blob);
+      }
+    } catch (_e) {
+      // Si falla la precarga, se intentara al momento de hablar.
+      break;
+    }
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   cargarPreferencias();
+  asegurarVozLista();
   aplicarClaseTamano();
   actualizarTextoBotonVolumen();
   actualizarTextoBotonVelocidad();
   configurarLecturaPorFoco();
   configurarControles();
   anunciarMensajesFlash();
+  setTimeout(() => { precargarVocesPantalla(); }, 800);
 });

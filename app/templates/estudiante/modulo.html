@@ -38,7 +38,10 @@
   </header>
 
   <div class="acciones-superiores">
-    <a class="btn-actividad secundario" href="{{ url_for('estudiante.panel') }}" data-descripcion="Volver a la selección de módulos.">Volver a módulos</a>
+    <a class="btn-actividad secundario" href="{{ url_for('estudiante.panel') }}" data-descripcion="Volver a la seleccion de modulos.">Volver a modulos</a>
+    {% if modulo.video_leccion %}
+    <a class="btn-actividad secundario" href="{{ url_for('estudiante.ver_leccion', modulo_id=modulo.id) }}" data-descripcion="Ver el video del modulo {{ modulo.nombre }}.">Ver video</a>
+    {% endif %}
   </div>
 
   {% if actividades %}

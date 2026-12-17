@@ -57,15 +57,15 @@
     background-color: var(--color-amarillo);
     color: var(--color-texto-oscuro);
     border: 6px solid var(--color-blanco);
-    border-radius: 36px;
-    padding: 2.5rem 2rem;
+    border-radius: 32px;
+    padding: 1.5rem 1.2rem;
     text-decoration: none;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1.2rem;
-    min-height: 310px;
+    gap: 0.8rem;
+    min-height: 220px;
     transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -77,8 +77,8 @@
 }
 
 .icono-rol svg {
-    width: calc(155px * var(--factor-escala));
-    height: calc(155px * var(--factor-escala));
+    width: calc(120px * var(--factor-escala));
+    height: calc(120px * var(--factor-escala));
 }
 
 .imagen-modulo-tarjeta {
@@ -102,7 +102,7 @@
 }
 
 .etiqueta-rol {
-    font-size: calc(2.4rem * var(--factor-escala));
+    font-size: calc(2rem * var(--factor-escala));
     font-weight: 800;
     text-align: center;
 }
@@ -115,18 +115,18 @@
 }
 
 .tarjeta-rol-principal {
-    width: min(100%, 640px);
-    min-height: 430px;
-    padding: 3rem 2rem;
+    width: min(100%, 560px);
+    min-height: 300px;
+    padding: 2rem 1.5rem;
 }
 
 .tarjeta-rol-principal .icono-rol svg {
-    width: calc(300px * var(--factor-escala));
-    height: calc(300px * var(--factor-escala));
+    width: calc(210px * var(--factor-escala));
+    height: calc(210px * var(--factor-escala));
 }
 
 .tarjeta-rol-principal .etiqueta-rol {
-    font-size: calc(2.8rem * var(--factor-escala));
+    font-size: calc(2.2rem * var(--factor-escala));
 }
 
 .acciones-admin {

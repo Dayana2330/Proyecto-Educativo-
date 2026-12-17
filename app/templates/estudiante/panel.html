@@ -5,7 +5,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/inicio.css') }}">
 <style>
-  .acciones-sesion { margin-top: 2rem; display: flex; justify-content: center; }
+  .acciones-sesion { margin-top: 0.8rem; display: flex; justify-content: center; }
   .btn-sesion { border-radius: 16px; padding: 0.8rem 1.2rem; font-size: calc(1rem * var(--factor-escala)); font-weight: 800; cursor: pointer; border: 3px solid var(--color-amarillo); background: transparent; color: #FFFFFF; }
   .btn-sesion:hover, .btn-sesion:focus-visible { transform: scale(1.03); }
   .sin-modulos { margin-top: 1.5rem; font-size: calc(1.2rem * var(--factor-escala)); text-align: center; }
@@ -27,7 +27,7 @@
     {% if modulos %}
     <div class="grid-roles" role="group" aria-label="Modulos disponibles">
         {% for modulo in modulos %}
-        <a href="{{ url_for('estudiante.ver_modulo', modulo_id=modulo.id) }}" class="tarjeta-rol"
+        <a href="{{ url_for('estudiante.ver_leccion', modulo_id=modulo.id) }}" class="tarjeta-rol"
            data-descripcion="Modulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }}"
            aria-label="Módulo {{ modulo.nombre }}">
             <div class="icono-rol" aria-hidden="true">

@@ -19,3 +19,9 @@ desktop.ini
 
 # Registros
 *.log
+
+# Videos locales de lecciones (pesados)
+app/static/videos/*.mp4
+app/static/videos/*.webm
+app/static/videos/*.mov
+app/static/videos/*.mkv

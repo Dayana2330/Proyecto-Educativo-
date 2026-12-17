@@ -66,7 +66,7 @@ def proteger_csrf():
     """Bloquea metodos de escritura sin token valido."""
     if request.method in {"GET", "HEAD", "OPTIONS", "TRACE"}:
         return None
-    if request.endpoint == "static":
+    if request.endpoint in {"static", "main.tts"}:
         return None
     if not validar_csrf():
         abort(

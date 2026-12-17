@@ -46,6 +46,9 @@ class Config:
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
     GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "10"))
 
+    # Voz TTS local (una sola voz para todo el sistema, sin depender de internet).
+    TTS_MODEL = os.getenv("TTS_MODEL", "instance/tts/es_ES-sharvard-medium.onnx")
+
     # Limites definidos en el SRS.
     VOLUMEN_MIN = 0
     VOLUMEN_MAX = 100

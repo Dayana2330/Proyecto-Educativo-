@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from flask import Blueprint, abort, render_template, request, session
+from flask import Blueprint, abort, redirect, render_template, request, session, url_for
 
 from app.extensions import db
 from app.models import Actividad, Modulo, Progreso
@@ -57,6 +57,47 @@ def _actividades_desbloqueadas(modulo: Modulo, estudiante_id: int) -> dict[int, 
 def panel():
     modulos = Modulo.query.filter_by(activo=True).order_by(Modulo.id.asc()).all()
     return render_template("estudiante/panel.html", modulos=modulos)
+
+
+@estudiante_bp.get("/modulo/<int:modulo_id>/leccion")
+@rol_requerido("estudiante")
+def ver_leccion(modulo_id: int):
+    modulo = Modulo.query.get_or_404(modulo_id)
+    if not modulo.activo:
+        abort(404)
+    if not (modulo.video_leccion or "").strip():
+        return redirect(url_for("estudiante.ver_modulo", modulo_id=modulo.id))
+
+    video = modulo.video_leccion.strip()
+    es_youtube = ("youtube.com" in video) or ("youtu.be" in video)
+    embed_url = video
+    # Si es una ruta local relativa (ej. numeros.mp4), servir desde static/videos.
+    if not es_youtube and not video.startswith(("http://", "https://", "/")):
+        video = url_for("static", filename=f"videos/{video}")
+    if es_youtube:
+        # Convierte enlaces comunes de YouTube a formato embed.
+        import re
+        m = re.search(r"(?:v=|youtu\.be/|embed/)([A-Za-z0-9_-]{6,})", video)
+        if m:
+            embed_url = f"https://www.youtube-nocookie.com/embed/{m.group(1)}"
+        else:
+            embed_url = video.replace("youtube.com", "youtube-nocookie.com")
+
+    nombres_video = {
+        "numeros.mp4": "El Sonido de los Números",
+        "vocales.mp4": "Las Vocales",
+    }
+    nombre_archivo = modulo.video_leccion.strip().rsplit("/", 1)[-1].rsplit("\\", 1)[-1].lower()
+    video_titulo = nombres_video.get(nombre_archivo) or modulo.nombre
+
+    return render_template(
+        "estudiante/leccion.html",
+        modulo=modulo,
+        video_url=video,
+        video_embed_url=embed_url,
+        es_youtube=es_youtube,
+        video_titulo=video_titulo,
+    )
 
 
 @estudiante_bp.get("/modulo/<int:modulo_id>")
