@@ -9,12 +9,29 @@
   .btn-sesion { border-radius: 16px; padding: 0.8rem 1.2rem; font-size: calc(1rem * var(--factor-escala)); font-weight: 800; cursor: pointer; border: 3px solid var(--color-amarillo); background: transparent; color: #FFFFFF; }
   .btn-sesion:hover, .btn-sesion:focus-visible { transform: scale(1.03); }
   .sin-modulos { margin-top: 1.5rem; font-size: calc(1.2rem * var(--factor-escala)); text-align: center; }
+
+  /* Con tres o más módulos, todo el panel cabe en pantalla sin desplazamiento. */
+  .contenedor-inicio-compacto { gap: 1.2rem; }
+  .contenedor-inicio-compacto .encabezado-inicio { gap: 0.5rem; }
+  .contenedor-inicio-compacto .subtitulo-inicio { font-size: calc(1.6rem * var(--factor-escala)); }
+  .contenedor-inicio-compacto .acciones-sesion { margin-top: 0.2rem; }
+  .grid-roles-compacto { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
+  .grid-roles-compacto .tarjeta-rol { min-height: 170px; padding: 1rem 0.6rem; gap: 0.5rem; border-width: 4px; }
+  .grid-roles-compacto .icono-rol svg,
+  .grid-roles-compacto .imagen-modulo-tarjeta { width: calc(100px * var(--factor-escala)); height: calc(100px * var(--factor-escala)); }
+  .grid-roles-compacto .etiqueta-rol { font-size: calc(1.45rem * var(--factor-escala)); }
+  body.texto-extra .contenedor-inicio-compacto { gap: 0.9rem; }
+  body.texto-extra .grid-roles-compacto .tarjeta-rol { padding: 0.7rem 0.5rem; gap: 0.3rem; }
+  body.texto-extra .grid-roles-compacto .icono-rol svg,
+  body.texto-extra .grid-roles-compacto .imagen-modulo-tarjeta { width: calc(80px * var(--factor-escala)); height: calc(80px * var(--factor-escala)); }
+  body.texto-extra .grid-roles-compacto .etiqueta-rol { font-size: calc(1.25rem * var(--factor-escala)); }
 </style>
 {% endblock %}
 
 {% block content %}
-<section class="contenedor-inicio" aria-labelledby="titulo-modulos"
-         data-descripcion-pantalla="Te encuentras en la pantalla de seleccion de modulos. En el centro tienes los botones de los modulos disponibles, por ejemplo Espanol y Matematicas. Mas abajo esta el boton Cerrar sesion. En la parte inferior se encuentra la barra de accesibilidad con cuatro botones de izquierda a derecha: Volumen, Velocidad de voz, Tamano del texto y Comandos de voz.">
+{% set total_modulos = modulos|length %}
+<section class="contenedor-inicio{% if total_modulos >= 3 %} contenedor-inicio-compacto{% endif %}" aria-labelledby="titulo-modulos"
+         data-descripcion-pantalla="Te encuentras en la pantalla de seleccion de modulos. En el centro tienes los botones de los modulos disponibles, por ejemplo Espanol y Matematicas. Al elegir un modulo veras primero sus niveles; dentro de cada nivel esta el video y luego las actividades. Mas abajo esta el boton Cerrar sesion. En la parte inferior se encuentra la barra de accesibilidad con cuatro botones de izquierda a derecha: Volumen, Velocidad de voz, Tamano del texto y Comandos de voz.">
     <header class="encabezado-inicio">
         <div class="pildora-titulo" data-descripcion="Hola {{ session.get('nombre', 'estudiante') }}. Bienvenido a tu espacio de aprendizaje.">
             <h1 id="titulo-modulos">Hola, {{ session.get('nombre', 'estudiante') }}</h1>
@@ -25,10 +42,10 @@
     </header>
 
     {% if modulos %}
-    <div class="grid-roles" role="group" aria-label="Modulos disponibles">
+    <div class="grid-roles{% if total_modulos >= 3 %} grid-roles-compacto{% endif %}" role="group" aria-label="Modulos disponibles">
         {% for modulo in modulos %}
-        <a href="{{ url_for('estudiante.ver_leccion', modulo_id=modulo.id) }}" class="tarjeta-rol"
-           data-descripcion="Modulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }}"
+        <a href="{{ url_for('estudiante.ver_niveles', modulo_id=modulo.id) }}" class="tarjeta-rol"
+           data-descripcion="Modulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }} Al elegirlo verás primero sus niveles."
            aria-label="Módulo {{ modulo.nombre }}">
             <div class="icono-rol" aria-hidden="true">
                 {% if modulo.imagen %}

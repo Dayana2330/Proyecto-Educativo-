@@ -2,6 +2,11 @@
 
 {% block title %}Resultado - Aprende Jugando{% endblock %}
 
+{% set estrellas_ganadas = estrellas|default(0) %}
+{% set medalla_ganada = 'oro' if estrellas_ganadas == 3 else ('plata' if estrellas_ganadas == 2 else ('bronce' if estrellas_ganadas == 1 else '')) %}
+{% set texto_estrellas = '1 estrella' if estrellas_ganadas == 1 else estrellas_ganadas ~ ' estrellas' %}
+{% set texto_coleccion = '1 estrella coleccionada' if total_estrellas == 1 else total_estrellas ~ ' estrellas coleccionadas' %}
+
 {% block extra_css %}
 <style>
   .resultado-wrap { max-width: 900px; margin: 2rem auto; width: 100%; }
@@ -11,7 +16,22 @@
   .detalle { font-size: calc(1.15rem * var(--factor-escala)); margin: 0.4rem 0; }
   .estado-aprobado { color: #A8E6C1; font-weight: 800; }
   .estado-no-aprobado { color: #FFD3A8; font-weight: 800; }
-  .acciones-resultado { margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  .recompensa-resultado { margin: 0.75rem 0; font-size: calc(1.2rem * var(--factor-escala)); font-weight: 800; color: #F8C300; }
+  @keyframes entradaEstrella {
+    from { transform: scale(0.8); opacity: 0.3; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  @keyframes brilloEstrella {
+    0%, 100% { text-shadow: none; }
+    50% { text-shadow: 0 0 18px rgba(248, 195, 0, 0.85); }
+  }
+  .recompensa-resultado.con-estrellas { animation: brilloEstrella 1.4s ease-in-out 700ms 2; }
+  .recompensa-resultado.con-estrellas span { display: inline-block; animation: entradaEstrella 700ms ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .recompensa-resultado.con-estrellas,
+    .recompensa-resultado.con-estrellas span { animation: none; }
+  }
+  .acciones-resultado { margin-top: 1.25rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
   .btn-panel { border-radius: 16px; padding: 0.9rem 1.3rem; font-size: calc(1.05rem * var(--factor-escala)); font-weight: 800; cursor: pointer; text-decoration: none; border: 3px solid var(--color-amarillo); background: transparent; color: #FFFFFF; display: inline-block; }
   .btn-panel-principal { background: var(--color-amarillo); color: #081C38; }
 </style>
@@ -19,7 +39,7 @@
 
 {% block content %}
 <section class="resultado-wrap" aria-labelledby="titulo-resultado"
-         data-descripcion-pantalla="Estás en la pantalla de resultado de la actividad {{ actividad.titulo }}. Obtuviste {{ correctas }} respuestas correctas de {{ total }}. Tu porcentaje fue {{ porcentaje|round(0)|int }} por ciento. {% if aprobado %}Aprobaste la actividad. Puedes volver a tus módulos o intentarla otra vez.{% else %}No aprobaste todavía. Necesitas 80 por ciento para aprobar. Puedes usar el botón Intentar otra vez o Volver a mis módulos.{% endif %} En la parte inferior tienes los botones de ajuste: Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
+         data-descripcion-pantalla="Estás en la pantalla de resultado de la actividad {{ actividad.titulo }}. Obtuviste {{ correctas }} respuestas correctas de {{ total }}. Tu porcentaje fue {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }} en este módulo.{% else %}Todavía no ganas estrellas en este intento.{% endif %} {% if aprobado %}Aprobaste la actividad. Puedes ver tus estrellas y medallas en la pantalla de niveles, volver a tus módulos o intentarla otra vez.{% else %}No aprobaste todavía. Necesitas 80 por ciento para aprobar. Puedes ver tu porcentaje en la pantalla de niveles, usar el botón Intentar otra vez o Volver a mis módulos.{% endif %} En la parte inferior tienes los botones de ajuste: Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
   <div class="tarjeta-resultado">
     <h1 id="titulo-resultado" class="titulo-resultado">Resultado de la actividad</h1>
     <p class="detalle"><strong>{{ actividad.titulo }}</strong> · {{ actividad.modulo.nombre }} · Nivel {{ actividad.nivel }}</p>
@@ -27,6 +47,16 @@
     <p class="puntaje">{{ porcentaje|round(0)|int }}%</p>
     <p class="detalle">Respuestas correctas: {{ correctas }} de {{ total }}</p>
     <p class="detalle">Intentos realizados: {{ intentos }}</p>
+
+    {% if estrellas_ganadas > 0 %}
+    <p class="recompensa-resultado con-estrellas" data-descripcion="Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }} en este modulo.">
+      <span aria-hidden="true">★</span> Ganaste {{ texto_estrellas }} · Medalla de {{ medalla_ganada }} · Colección: {{ texto_coleccion }}
+    </p>
+    {% else %}
+    <p class="recompensa-resultado" data-descripcion="Todavia no ganas estrellas. Prueba otra vez para coleccionarlas.">
+      Sigue intentando para ganar estrellas
+    </p>
+    {% endif %}
 
     {% if aprobado %}
       <p class="detalle estado-aprobado">¡Aprobaste! Lograste el 80% o más.</p>
@@ -37,7 +67,66 @@
     <div class="acciones-resultado">
       <a class="btn-panel btn-panel-principal" href="{{ url_for('estudiante.ver_actividad', actividad_id=actividad.id) }}" data-descripcion="Intentar la actividad otra vez.">Intentar otra vez</a>
       <a class="btn-panel" href="{{ url_for('estudiante.panel') }}" data-descripcion="Volver al panel de estudiante.">Volver a mis módulos</a>
+      <a class="btn-panel" href="{{ url_for('estudiante.ver_niveles', modulo_id=actividad.modulo.id) }}" data-descripcion="Ver los niveles del modulo y el porcentaje obtenido.">Ver niveles</a>
     </div>
   </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function emitirCampanaEstrellas(cantidad) {
+    if (!cantidad) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const volumenBase = typeof ConfigAudio === 'undefined' ? 0.5 : Number(ConfigAudio.volumen);
+      const volumen = Number.isFinite(volumenBase) ? Math.max(0, Math.min(1, volumenBase)) : 0.5;
+      if (volumen === 0) return;
+
+      const audioCtx = new AudioCtx();
+      const ahora = audioCtx.currentTime;
+      const notas = [523.25, 659.25, 783.99].slice(0, Math.min(3, Math.max(1, cantidad)));
+      const gananciaMaxima = Math.min(0.22, 0.16 * volumen);
+
+      notas.forEach((frecuencia, indice) => {
+        const inicio = ahora + indice * 0.18;
+        const oscilador = audioCtx.createOscillator();
+        const ganancia = audioCtx.createGain();
+        oscilador.type = 'sine';
+        oscilador.frequency.setValueAtTime(frecuencia, inicio);
+        ganancia.gain.setValueAtTime(0.0001, inicio);
+        ganancia.gain.exponentialRampToValueAtTime(gananciaMaxima, inicio + 0.03);
+        ganancia.gain.exponentialRampToValueAtTime(0.0001, inicio + 0.35);
+        oscilador.connect(ganancia);
+        ganancia.connect(audioCtx.destination);
+        oscilador.start(inicio);
+        oscilador.stop(inicio + 0.36);
+      });
+
+      setTimeout(() => {
+        if (typeof audioCtx.close === 'function') {
+          const cierre = audioCtx.close();
+          if (cierre && typeof cierre.catch === 'function') cierre.catch(() => {});
+        }
+      }, 1500);
+    } catch (_error) {
+      // Si el navegador bloquea AudioContext, se mantiene la animacion visual.
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (typeof hablar !== 'function') return;
+
+    const cantidadEstrellas = {{ estrellas_ganadas|default(0) }};
+    const textoResultado = `Resultado. Sacaste {{ correctas }} de {{ total }} respuestas correctas. Tu porcentaje es {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }}.{% else %}Todavia no ganas estrellas. Prueba otra vez para coleccionarlas.{% endif %} {% if aprobado %}Aprobaste la actividad.{% else %}Aun no aprobaste. Puedes intentarlo otra vez.{% endif %}`;
+
+    setTimeout(() => {
+      hablar(textoResultado, true, () => emitirCampanaEstrellas(cantidadEstrellas), {
+        velocidad: Math.min(ConfigAudio.velocidad, 0.85),
+        bloquearNavegacion: true,
+      });
+    }, 400);
+  });
+</script>
 {% endblock %}

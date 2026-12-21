@@ -12,6 +12,7 @@ Crea:
 El script es idempotente: si los datos ya existen, no los duplica.
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -20,6 +21,8 @@ from pathlib import Path
 RAIZ_PROYECTO = Path(__file__).resolve().parent.parent
 if str(RAIZ_PROYECTO) not in sys.path:
     sys.path.insert(0, str(RAIZ_PROYECTO))
+
+from sqlalchemy.orm.attributes import flag_modified
 
 from app import create_app
 from app.extensions import db
@@ -116,6 +119,146 @@ def crear_estudiantes() -> list[Estudiante]:
     return estudiantes
 
 
+CAMPOS_OPCIONALES_PREGUNTA = ("tipo", "pista", "explicacion", "audio")
+TIPOS_CON_VARIEDAD = {"verdadero_falso", "completar"}
+
+
+def _clave_pregunta(texto: str) -> str:
+    return " ".join((texto or "").strip().lower().replace("?", "").split())
+
+
+PREGUNTA_VOCAL_LEGACY = re.compile(
+    r"^La palabra\s+(\S+)\s+empieza con la vocal\.\.\.$", re.IGNORECASE
+)
+
+
+def normalizar_preguntas_vocales() -> None:
+    """Deja las preguntas de vocales y sus explicaciones sin el sufijo antiguo.
+
+    Solo toca las preguntas guardadas que coinciden con el formato anterior;
+    no modifica respuestas ni registros de progreso.
+    """
+    for actividad in Actividad.query.all():
+        preguntas = actividad.preguntas
+        if not isinstance(preguntas, list):
+            continue
+
+        cambio = False
+        for pregunta in preguntas:
+            if not isinstance(pregunta, dict):
+                continue
+
+            texto = str(pregunta.get("pregunta") or "").strip()
+            coincidencia = PREGUNTA_VOCAL_LEGACY.match(texto)
+            if coincidencia:
+                pregunta["pregunta"] = f"La palabra {coincidencia.group(1)} con que vocal empieza?"
+                cambio = True
+
+            explicacion = str(pregunta.get("explicacion") or "")
+            if ", porque suena " in explicacion:
+                pregunta["explicacion"] = explicacion.split(", porque suena ", 1)[0].rstrip()
+                cambio = True
+
+        if cambio:
+            # Lista nueva y marca explicita para que SQLAlchemy persista el JSON.
+            actividad.preguntas = list(preguntas)
+            flag_modified(actividad, "preguntas")
+
+
+PISTAS_VOCALES = {
+    _clave_pregunta("La palabra avion con que vocal empieza?"): (
+        "Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+        "Pista. Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+    ),
+    _clave_pregunta("La palabra avion empieza con la vocal..."): (
+        "Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+        "Pista. Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+    ),
+    _clave_pregunta("La palabra elefante con que vocal empieza?"): (
+        "Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+        "Pista. Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+    ),
+    _clave_pregunta("La palabra elefante empieza con la vocal..."): (
+        "Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+        "Pista. Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+    ),
+    _clave_pregunta("La palabra isla con que vocal empieza?"): (
+        "Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+        "Pista. Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+    ),
+    _clave_pregunta("La palabra isla empieza con la vocal..."): (
+        "Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+        "Pista. Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+    ),
+}
+
+
+def actualizar_pistas_vocales() -> None:
+    """Sustituye las pistas que decian la respuesta por adivinanzas."""
+    for actividad in Actividad.query.all():
+        preguntas = actividad.preguntas
+        if not isinstance(preguntas, list):
+            continue
+
+        cambio = False
+        for pregunta in preguntas:
+            if not isinstance(pregunta, dict):
+                continue
+            clave = _clave_pregunta(str(pregunta.get("pregunta") or ""))
+            if clave not in PISTAS_VOCALES:
+                continue
+            pista, audio = PISTAS_VOCALES[clave]
+            if pregunta.get("pista") != pista or pregunta.get("audio") != audio:
+                pregunta["pista"] = pista
+                pregunta["audio"] = audio
+                cambio = True
+
+        if cambio:
+            actividad.preguntas = list(preguntas)
+            flag_modified(actividad, "preguntas")
+
+
+def completar_preguntas_ejemplo(actividad: Actividad, preguntas_ejemplo: list[dict]) -> None:
+    """Añade pistas, explicaciones y variedad sin borrar respuestas ni progreso."""
+    actuales = list(actividad.preguntas) if isinstance(actividad.preguntas, list) else []
+    if not actuales:
+        return
+
+    por_clave = {
+        _clave_pregunta(str(item.get("pregunta") or "")): item
+        for item in preguntas_ejemplo
+        if isinstance(item, dict)
+    }
+    cambio = False
+
+    for pregunta in actuales:
+        if not isinstance(pregunta, dict):
+            continue
+        ejemplo = por_clave.get(_clave_pregunta(str(pregunta.get("pregunta") or "")))
+        if not ejemplo:
+            continue
+        for clave in CAMPOS_OPCIONALES_PREGUNTA:
+            if not str(pregunta.get(clave) or "").strip() and ejemplo.get(clave):
+                pregunta[clave] = ejemplo[clave]
+                cambio = True
+
+    claves_actuales = {
+        _clave_pregunta(str(item.get("pregunta") or ""))
+        for item in actuales
+        if isinstance(item, dict)
+    }
+    for ejemplo in preguntas_ejemplo:
+        clave = _clave_pregunta(str(ejemplo.get("pregunta") or ""))
+        if ejemplo.get("tipo") in TIPOS_CON_VARIEDAD and clave not in claves_actuales:
+            actuales.append(dict(ejemplo))
+            claves_actuales.add(clave)
+            cambio = True
+
+    if cambio:
+        # Lista nueva para que SQLAlchemy detecte el cambio en la columna JSON.
+        actividad.preguntas = list(actuales)
+
+
 def crear_actividades(modulos: dict[str, Modulo]) -> None:
     ejemplos = [
         {
@@ -124,9 +267,42 @@ def crear_actividades(modulos: dict[str, Modulo]) -> None:
             "titulo": "Reconoce la vocal inicial",
             "instruccion_audio": "Escucha la palabra y elige la vocal con la que empieza.",
             "preguntas": [
-                {"pregunta": "La palabra avion empieza con la vocal...", "opciones": ["A", "E", "I"], "correcta": "A"},
-                {"pregunta": "La palabra elefante empieza con la vocal...", "opciones": ["A", "E", "O"], "correcta": "E"},
-                {"pregunta": "La palabra isla empieza con la vocal...", "opciones": ["I", "U", "E"], "correcta": "I"},
+                {
+                    "pregunta": "La palabra avion con que vocal empieza?",
+                    "opciones": ["A", "E", "I"],
+                    "correcta": "A",
+                    "tipo": "opcion_multiple",
+                    "pista": "Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+                    "explicacion": "La palabra avion comienza con la vocal A",
+                    "audio": "Pista. Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+                },
+                {
+                    "pregunta": "La palabra elefante con que vocal empieza?",
+                    "opciones": ["A", "E", "O"],
+                    "correcta": "E",
+                    "tipo": "opcion_multiple",
+                    "pista": "Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+                    "explicacion": "La palabra elefante comienza con la vocal E",
+                    "audio": "Pista. Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+                },
+                {
+                    "pregunta": "La palabra isla con que vocal empieza?",
+                    "opciones": ["I", "U", "E"],
+                    "correcta": "I",
+                    "tipo": "opcion_multiple",
+                    "pista": "Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+                    "explicacion": "La palabra isla comienza con la vocal I",
+                    "audio": "Pista. Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+                },
+                {
+                    "pregunta": "La palabra mesa empieza con la letra M. ¿Verdadero o falso?",
+                    "opciones": ["Verdadero", "Falso"],
+                    "correcta": "Verdadero",
+                    "tipo": "verdadero_falso",
+                    "pista": "Piensa en la primera letra de la palabra mesa.",
+                    "explicacion": "Mesa empieza con la M, asi que la afirmacion es verdadera.",
+                    "audio": "Pista: mesa empieza con la letra M.",
+                },
             ],
         },
         {
@@ -135,9 +311,42 @@ def crear_actividades(modulos: dict[str, Modulo]) -> None:
             "titulo": "Cuenta y elige",
             "instruccion_audio": "Escucha la pregunta y elige el numero correcto.",
             "preguntas": [
-                {"pregunta": "Cuantos dedos hay en una mano?", "opciones": ["Cinco", "Cuatro", "Seis"], "correcta": "Cinco"},
-                {"pregunta": "Cuantas patas tiene un perro?", "opciones": ["Cuatro", "Dos", "Tres"], "correcta": "Cuatro"},
-                {"pregunta": "Cuantos ojos tienes?", "opciones": ["Dos", "Uno", "Tres"], "correcta": "Dos"},
+                {
+                    "pregunta": "Cuantos dedos hay en una mano?",
+                    "opciones": ["Cinco", "Cuatro", "Seis"],
+                    "correcta": "Cinco",
+                    "tipo": "opcion_multiple",
+                    "pista": "Cuenta los dedos de una mano: uno, dos, tres, cuatro, cinco.",
+                    "explicacion": "Una mano tiene cinco dedos: cuatro dedos y el pulgar.",
+                    "audio": "Pista: cuenta los dedos de una mano.",
+                },
+                {
+                    "pregunta": "Cuantas patas tiene un perro?",
+                    "opciones": ["Cuatro", "Dos", "Tres"],
+                    "correcta": "Cuatro",
+                    "tipo": "opcion_multiple",
+                    "pista": "Piensa en las patas delanteras y traseras del perro.",
+                    "explicacion": "Un perro tiene cuatro patas: dos delanteras y dos traseras.",
+                    "audio": "Pista: dos patas delanteras y dos patas traseras.",
+                },
+                {
+                    "pregunta": "Cuantos ojos tienes?",
+                    "opciones": ["Dos", "Uno", "Tres"],
+                    "correcta": "Dos",
+                    "tipo": "opcion_multiple",
+                    "pista": "Mira tus ojos: uno a la izquierda y uno a la derecha.",
+                    "explicacion": "Las personas tenemos dos ojos para ver.",
+                    "audio": "Pista: un ojo a la izquierda y otro a la derecha.",
+                },
+                {
+                    "pregunta": "Dos mas dos es ______.",
+                    "opciones": ["Cuatro", "Cinco", "Tres"],
+                    "correcta": "Cuatro",
+                    "tipo": "completar",
+                    "pista": "Junta dos dedos y otros dos dedos. Cuantos hay en total?",
+                    "explicacion": "Dos mas dos es cuatro. Al juntar dos y dos obtenemos cuatro.",
+                    "audio": "Pista: dos dedos y otros dos dedos, cuenta todos.",
+                },
             ],
         },
     ]
@@ -152,17 +361,20 @@ def crear_actividades(modulos: dict[str, Modulo]) -> None:
             nivel=item["nivel"],
         ).first()
         if existe:
+            completar_preguntas_ejemplo(existe, item["preguntas"])
             continue
-        db.session.add(
-            Actividad(
-                modulo_id=modulo.id,
-                nivel=item["nivel"],
-                titulo=item["titulo"],
-                instruccion_audio=item["instruccion_audio"],
-                preguntas=item["preguntas"],
-                activo=True,
-            )
+
+        actividad = Actividad(
+            modulo_id=modulo.id,
+            nivel=item["nivel"],
+            titulo=item["titulo"],
+            instruccion_audio=item["instruccion_audio"],
+            preguntas=item["preguntas"],
+            activo=True,
         )
+        db.session.add(actividad)
+        db.session.flush()
+        completar_preguntas_ejemplo(actividad, item["preguntas"])
 
 
 def cargar_datos() -> None:
@@ -170,6 +382,8 @@ def cargar_datos() -> None:
     modulos = crear_modulos()
     crear_estudiantes()
     crear_actividades(modulos)
+    normalizar_preguntas_vocales()
+    actualizar_pistas_vocales()
     db.session.commit()
 
     print("Datos iniciales cargados correctamente.")

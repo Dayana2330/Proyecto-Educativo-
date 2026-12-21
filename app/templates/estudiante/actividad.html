@@ -4,40 +4,78 @@
 
 {% block extra_css %}
 <style>
+  [hidden] { display: none !important; }
   .actividad-wrap { max-width: 980px; margin: 2rem auto; width: 100%; }
   .tarjeta-actividad { border: 4px solid var(--color-amarillo); border-radius: 24px; padding: 2rem; background: rgba(255,255,255,0.04); }
-  .titulo-actividad { color: var(--color-amarillo); font-size: calc(2rem * var(--factor-escala)); margin-bottom: 0.5rem; text-align: center; }
-  .meta-actividad { text-align: center; margin-bottom: 1rem; font-size: calc(1.05rem * var(--factor-escala)); }
-  .progreso-texto { text-align: center; font-weight: 700; margin-bottom: 1rem; font-size: calc(1.1rem * var(--factor-escala)); }
-  .pregunta { font-size: calc(1.7rem * var(--factor-escala)); text-align: center; margin: 1.25rem 0; line-height: 1.4; }
+  .titulo-actividad { color: var(--color-amarillo); font-size: calc(2rem * var(--factor-escala)); margin-bottom: 0.75rem; text-align: center; }
+  .bloque-progreso { margin-bottom: 0.9rem; }
+  .progreso-texto { text-align: center; font-weight: 700; margin-bottom: 0.4rem; font-size: calc(1.1rem * var(--factor-escala)); }
+  .barra-progreso { height: 12px; border: 2px solid var(--color-amarillo); border-radius: 999px; overflow: hidden; max-width: 520px; margin: 0 auto; }
+  .barra-progreso-relleno { display: block; height: 100%; width: 0; background: var(--color-amarillo); transition: width 0.25s ease; }
+  .tipo-pregunta { text-align: center; margin: 0 0 0.5rem; font-weight: 700; font-size: calc(0.95rem * var(--factor-escala)); color: #F8C300; }
+  .pregunta { font-size: calc(1.7rem * var(--factor-escala)); text-align: center; margin: 1rem 0; line-height: 1.4; }
   .opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: 1rem; }
   .btn-opcion { border: 3px solid var(--color-amarillo); background: transparent; color: #fff; border-radius: 18px; padding: 1rem; font-size: calc(1.2rem * var(--factor-escala)); font-weight: 800; cursor: pointer; min-height: 72px; }
   .btn-opcion:hover, .btn-opcion:focus-visible { background: rgba(248,195,0,0.15); transform: scale(1.01); }
   .btn-opcion.correcta { background: #1E5B3A; border-color: #A8E6C1; }
   .btn-opcion.incorrecta { background: #7A1F1F; border-color: #FFB4B4; }
-  .acciones-actividad { margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  .acciones-actividad { margin-top: 1.25rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
   .btn-accion { border-radius: 16px; padding: 0.9rem 1.3rem; font-size: calc(1.05rem * var(--factor-escala)); font-weight: 800; cursor: pointer; text-decoration: none; border: 3px solid var(--color-amarillo); background: transparent; color: #FFFFFF; }
+  .btn-accion:hover, .btn-accion:focus-visible { transform: scale(1.03); }
   .btn-accion-principal { background: var(--color-amarillo); color: #081C38; }
-  .feedback { margin-top: 1rem; min-height: 2rem; text-align: center; font-size: calc(1.2rem * var(--factor-escala)); font-weight: 700; }
+  .btn-accion-secundaria { border-color: #A8E6C1; color: #A8E6C1; }
+  .feedback { margin-top: 0.9rem; min-height: 2rem; text-align: center; font-size: calc(1.2rem * var(--factor-escala)); font-weight: 700; }
+  .icono-feedback { display: inline-block; margin-right: 0.4rem; font-size: calc(1.4rem * var(--factor-escala)); }
+  .explicacion { margin: 0.5rem auto 0; max-width: 760px; text-align: center; font-size: calc(1.05rem * var(--factor-escala)); line-height: 1.4; color: #F7F0D9; }
+  .texto-pista { margin: 0.5rem auto 0; max-width: 760px; text-align: center; font-size: calc(1rem * var(--factor-escala)); color: #F8C300; }
+  .confirmacion-resultado { margin-top: 1rem; padding: 1rem; border: 3px solid var(--color-amarillo); border-radius: 18px; text-align: center; background: rgba(248,195,0,0.08); }
+  .confirmacion-resultado p { margin: 0.2rem 0; font-size: calc(1.05rem * var(--factor-escala)); }
+  .confirmacion-resultado .acciones-actividad { margin-top: 0.75rem; }
   .estado-vacio { padding: 1rem; border: 2px dashed rgba(255,255,255,0.35); border-radius: 12px; text-align: center; }
 </style>
 {% endblock %}
 
 {% block content %}
 <section class="actividad-wrap" aria-labelledby="titulo-actividad"
-         data-descripcion-pantalla="Estás en la actividad {{ actividad.titulo }}, del módulo {{ actividad.modulo.nombre }}, nivel {{ actividad.nivel }}. En el centro de la pantalla aparece la pregunta y debajo están las opciones de respuesta. Elige una opción para responder. Después de responder, usa el botón Siguiente para continuar. También puedes usar el botón Escuchar pregunta para oír la pregunta y las opciones. Al final verás tu resultado. En la parte inferior tienes los botones de ajuste: Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
+         data-descripcion-pantalla="Estás en la actividad {{ actividad.titulo }}. Di describir pantalla para escuchar los detalles de la pregunta actual.">
   <div class="tarjeta-actividad">
     <h1 id="titulo-actividad" class="titulo-actividad">{{ actividad.titulo }}</h1>
-    <p class="meta-actividad">Módulo: {{ actividad.modulo.nombre }} · Nivel {{ actividad.nivel }}</p>
 
     {% if preguntas %}
-      <p class="progreso-texto" id="progreso-texto" aria-live="polite"></p>
-      <p class="pregunta" id="texto-pregunta" aria-live="polite"></p>
-      <div class="opciones" id="contenedor-opciones"></div>
-      <p class="feedback" id="feedback" aria-live="polite"></p>
+      <div class="bloque-progreso">
+        <p class="progreso-texto" id="progreso-texto" aria-live="polite"></p>
+        <div class="barra-progreso" id="barra-progreso" role="progressbar"
+             aria-label="Progreso de la actividad" aria-valuemin="0"
+             aria-valuemax="{{ preguntas|length }}" aria-valuenow="1">
+          <span class="barra-progreso-relleno" id="barra-progreso-relleno"></span>
+        </div>
+      </div>
 
-      <div class="acciones-actividad">
-        <button type="button" class="btn-accion" id="btn-escuchar" data-descripcion="Escuchar la pregunta actual.">Escuchar pregunta</button>
+      <p class="tipo-pregunta" id="tipo-pregunta" hidden></p>
+      <p class="pregunta" id="texto-pregunta" aria-live="polite"></p>
+      <p class="texto-pista" id="texto-pista" hidden aria-live="polite"></p>
+      <div class="opciones" id="contenedor-opciones"></div>
+      <p class="feedback" id="feedback" aria-live="polite">
+        <span class="icono-feedback" id="icono-feedback" aria-hidden="true"></span>
+        <span id="texto-feedback"></span>
+      </p>
+      <p class="explicacion" id="explicacion" hidden aria-live="polite"></p>
+
+      <div class="confirmacion-resultado" id="confirmacion-resultado" role="alertdialog"
+           aria-labelledby="titulo-confirmacion" aria-describedby="texto-confirmacion" hidden>
+        <p id="titulo-confirmacion"><strong>¿Enviar tu resultado?</strong></p>
+        <p id="texto-confirmacion">Puedes revisar con calma antes de terminar.</p>
+        <div class="acciones-actividad">
+          <button type="button" class="btn-accion btn-accion-principal" id="btn-confirmar"
+                  data-descripcion="Sí, enviar el resultado de la actividad.">Sí, enviar resultado</button>
+          <button type="button" class="btn-accion btn-accion-secundaria" id="btn-revisar"
+                  data-descripcion="No, volver a revisar las preguntas sin enviar el resultado.">No, revisar</button>
+        </div>
+      </div>
+
+      <div class="acciones-actividad" id="acciones-actividad">
+        <button type="button" class="btn-accion" id="btn-escuchar" data-descripcion="Escuchar la pregunta y las opciones.">Escuchar pregunta</button>
+        <button type="button" class="btn-accion" id="btn-pista" data-descripcion="Escuchar una pista para responder." hidden>Escuchar pista</button>
         <button type="button" class="btn-accion btn-accion-principal" id="btn-siguiente" hidden>Siguiente</button>
         <a class="btn-accion" href="{{ url_for('estudiante.panel') }}" data-descripcion="Volver al panel de estudiante.">Volver</a>
       </div>
@@ -63,93 +101,275 @@
 {% if preguntas %}
 <script>
   const preguntas = {{ preguntas|tojson }};
-  const estado = { indice: 0, correctas: 0, respondida: false };
+  const estado = {
+    indice: 0,
+    correctas: 0,
+    respondida: false,
+    confirmando: false,
+    respuestas: new Array(preguntas.length).fill(null),
+  };
 
+  const totalPreguntas = preguntas.length;
   const progresoTexto = document.getElementById('progreso-texto');
+  const barraProgreso = document.getElementById('barra-progreso');
+  const barraRelleno = document.getElementById('barra-progreso-relleno');
+  const tipoPregunta = document.getElementById('tipo-pregunta');
   const textoPregunta = document.getElementById('texto-pregunta');
+  const textoPista = document.getElementById('texto-pista');
   const contenedorOpciones = document.getElementById('contenedor-opciones');
-  const feedback = document.getElementById('feedback');
+  const iconoFeedback = document.getElementById('icono-feedback');
+  const textoFeedback = document.getElementById('texto-feedback');
+  const explicacion = document.getElementById('explicacion');
+  const confirmacion = document.getElementById('confirmacion-resultado');
+  const btnConfirmar = document.getElementById('btn-confirmar');
+  const btnRevisar = document.getElementById('btn-revisar');
   const btnSiguiente = document.getElementById('btn-siguiente');
   const btnEscuchar = document.getElementById('btn-escuchar');
+  const btnPista = document.getElementById('btn-pista');
   const formResultado = document.getElementById('form-resultado');
+
+  const ETIQUETAS_TIPO = {
+    verdadero_falso: 'Verdadero o falso: elige una respuesta.',
+    completar: 'Completa la frase eligiendo una opción.',
+  };
+  const ORDINALES_OPCION = ['primera', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta'];
+
+  function conPunto(texto) {
+    const limpio = (texto || '').trim();
+    return /[?.!]$/.test(limpio) ? limpio : `${limpio}.`;
+  }
+
+  function textoAnuncioPregunta(numero) {
+    return numero === 1
+      ? `Primera pregunta, 1 de ${totalPreguntas}.`
+      : `Pregunta ${numero} de ${totalPreguntas}.`;
+  }
+
+  const PALABRAS_NUMERO = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis'];
+  const ORDINALES_BOTON = ['primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto'];
+
+  function numeroEnPalabras(cantidad) {
+    return PALABRAS_NUMERO[cantidad] || String(cantidad);
+  }
+
+  function listaOpcionesParaDescripcion(opciones) {
+    const piezas = opciones.map((opcion, indice) => {
+      const ordinal = ORDINALES_BOTON[indice] || String(indice + 1);
+      return `${ordinal} es ${opcion}`;
+    });
+    if (piezas.length <= 1) return piezas.join('');
+    return `${piezas.slice(0, -1).join(', ')} y ${piezas[piezas.length - 1]}`;
+  }
+
+  function actualizarDescripcionPantalla(numero) {
+    const seccion = document.querySelector('.actividad-wrap');
+    if (!seccion) return;
+    const actual = preguntas[estado.indice];
+    const opciones = Array.isArray(actual.opciones) ? actual.opciones : [];
+    const tituloActividad = (document.getElementById('titulo-actividad')?.textContent || '').trim();
+    const ayudaConPista = btnPista && !btnPista.hidden;
+
+    const textoAyuda = ayudaConPista
+      ? 'Más abajo encontrarás tres botones de ayuda en fila: el de la izquierda sirve para volver a escuchar la pregunta, el del centro para escuchar una pista, y el de la derecha para volver atrás.'
+      : 'Más abajo encontrarás dos botones de ayuda en fila: el de la izquierda sirve para volver a escuchar la pregunta, y el de la derecha para volver atrás.';
+
+    seccion.setAttribute('data-descripcion-pantalla',
+      `Estás en la actividad ${tituloActividad}, pregunta ${numero} de ${totalPreguntas}. ` +
+      `A continuación tienes ${numeroEnPalabras(opciones.length)} botones de respuesta, ` +
+      `ubicados de izquierda a derecha: ${listaOpcionesParaDescripcion(opciones)}. ` +
+      `${textoAyuda} Finalmente, en la parte más baja de la pantalla tienes cuatro botones de configuración: ` +
+      `Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.`);
+  }
 
   function normalizar(texto) {
     return (texto || '').toString().trim().toLocaleLowerCase();
   }
 
+  // Lectura pausada dentro de la actividad: nunca más rápida que la opción "lenta".
+  const VELOCIDAD_LECTURA_ACTIVIDAD = 0.85;
+
   function hablarLocal(texto) {
-    if (typeof hablar === 'function') hablar(texto);
+    if (typeof hablar !== 'function') return;
+    const velocidad = Math.min(ConfigAudio.velocidad, VELOCIDAD_LECTURA_ACTIVIDAD);
+    hablar(texto, true, null, { velocidad, bloquearNavegacion: true });
   }
 
-  function mostrarPregunta() {
-    const actual = preguntas[estado.indice];
-    estado.respondida = false;
-    progresoTexto.textContent = `Pregunta ${estado.indice + 1} de ${preguntas.length}`;
-    textoPregunta.textContent = actual.pregunta;
-    feedback.textContent = '';
-    btnSiguiente.hidden = true;
-    btnSiguiente.textContent = estado.indice === preguntas.length - 1 ? 'Ver resultado' : 'Siguiente';
-    contenedorOpciones.innerHTML = '';
+  function obtenerPista(actual) {
+    return (actual.pista || actual.audio || '').toString().trim();
+  }
 
-    actual.opciones.forEach((opcion) => {
+  function mostrarPregunta(indice = estado.indice, anunciar = false) {
+    // Al avanzar, corta la explicación anterior antes de mostrar la nueva pregunta.
+    if (anunciar && typeof detenerVozActual === 'function') detenerVozActual();
+
+    estado.indice = indice;
+    estado.respondida = false;
+    estado.confirmando = false;
+
+    const actual = preguntas[estado.indice];
+    const numero = estado.indice + 1;
+    progresoTexto.textContent = `Vas en la pregunta ${numero} de ${totalPreguntas}`;
+    barraProgreso.setAttribute('aria-valuenow', String(numero));
+    barraProgreso.setAttribute('aria-valuetext', `Pregunta ${numero} de ${totalPreguntas}`);
+    barraRelleno.style.width = `${(numero / totalPreguntas) * 100}%`;
+
+    textoPregunta.textContent = actual.pregunta;
+    tipoPregunta.textContent = ETIQUETAS_TIPO[actual.tipo] || '';
+    tipoPregunta.hidden = !tipoPregunta.textContent;
+
+    textoPista.textContent = '';
+    textoPista.hidden = true;
+    btnPista.hidden = !obtenerPista(actual);
+
+    iconoFeedback.textContent = '';
+    textoFeedback.textContent = '';
+    explicacion.textContent = '';
+    explicacion.hidden = true;
+
+    confirmacion.hidden = true;
+    btnSiguiente.hidden = true;
+    btnSiguiente.textContent = estado.indice === totalPreguntas - 1 ? 'Ver resultado' : 'Siguiente';
+
+    contenedorOpciones.innerHTML = '';
+    actual.opciones.forEach((opcion, indice) => {
       const btn = document.createElement('button');
+      const descripcionOpcion = `La ${ORDINALES_OPCION[indice] || (indice + 1)} opcion ${opcion}`;
       btn.type = 'button';
       btn.className = 'btn-opcion';
       btn.textContent = opcion;
       btn.dataset.opcion = opcion;
-      btn.setAttribute('data-descripcion', `Opción: ${opcion}`);
-      btn.addEventListener('click', () => responder(opcion, btn));
-      btn.addEventListener('focus', () => hablarLocal(`Opción ${opcion}`));
+      btn.setAttribute('data-descripcion', descripcionOpcion);
+      btn.addEventListener('mouseenter', () => {
+        if (typeof EstadoAudio !== 'undefined' &&
+            (EstadoAudio.evitarLecturaPorNavegacion || EstadoAudio.descripcionEnCurso)) return;
+        hablarLocal(descripcionOpcion);
+      });
+      btn.addEventListener('click', () => responder(opcion));
+      btn.addEventListener('focus', () => {
+        if (typeof EstadoAudio !== 'undefined' && EstadoAudio.navegandoConMouse) return;
+        hablarLocal(descripcionOpcion);
+      });
       contenedorOpciones.appendChild(btn);
     });
+
+    actualizarDescripcionPantalla(numero);
+
+    if (anunciar) {
+      hablarLocal(`${textoAnuncioPregunta(numero)} ${conPunto(actual.pregunta)}`);
+    }
   }
 
   function marcarOpciones(correcta) {
     contenedorOpciones.querySelectorAll('.btn-opcion').forEach((btn) => {
       btn.disabled = true;
-      const valor = btn.dataset.opcion;
-      if (normalizar(valor) === normalizar(correcta)) btn.classList.add('correcta');
+      if (normalizar(btn.dataset.opcion) === normalizar(correcta)) btn.classList.add('correcta');
     });
   }
 
-  function responder(opcion, boton) {
-    if (estado.respondida) return;
+  function responder(opcion) {
+    if (estado.respondida || estado.confirmando) return;
     estado.respondida = true;
-    const actual = preguntas[estado.indice];
-    const esCorrecta = normalizar(opcion) === normalizar(actual.correcta);
 
-    marcarOpciones(actual.correcta);
-    if (esCorrecta) {
-      estado.correctas += 1;
-      feedback.textContent = '¡Muy bien! Respuesta correcta.';
-      hablarLocal('Muy bien. Respuesta correcta.');
-    } else {
-      boton.classList.add('incorrecta');
-      feedback.textContent = `Respuesta incorrecta. La respuesta correcta era: ${actual.correcta}.`;
-      hablarLocal(`Respuesta incorrecta. La respuesta correcta era ${actual.correcta}.`);
+    const actual = preguntas[estado.indice];
+    const anterior = estado.respuestas[estado.indice];
+    if (anterior !== null && normalizar(anterior) === normalizar(actual.correcta)) {
+      estado.correctas -= 1;
     }
+    estado.respuestas[estado.indice] = opcion;
+
+    const esCorrecta = normalizar(opcion) === normalizar(actual.correcta);
+    if (esCorrecta) estado.correctas += 1;
+
+    const botonElegido = Array.from(contenedorOpciones.querySelectorAll('.btn-opcion'))
+      .find((btn) => normalizar(btn.dataset.opcion) === normalizar(opcion));
+    marcarOpciones(actual.correcta);
+    if (!esCorrecta && botonElegido) botonElegido.classList.add('incorrecta');
+
+    const texto = esCorrecta
+      ? '¡Muy bien! Respuesta correcta.'
+      : `Respuesta incorrecta. La respuesta correcta era: ${actual.correcta}.`;
+    const explicacionTexto = (actual.explicacion ||
+      (esCorrecta
+        ? `La opción ${actual.correcta} responde la pregunta.`
+        : `Recuerda que la respuesta correcta es ${actual.correcta}.`))
+      .split(', porque suena ')[0]
+      .trim();
+
+    iconoFeedback.textContent = esCorrecta ? '✓' : '↻';
+    iconoFeedback.style.color = esCorrecta ? '#A8E6C1' : '#FFD3A8';
+    textoFeedback.textContent = texto;
+    explicacion.textContent = `Explicación: ${explicacionTexto}`;
+    explicacion.hidden = false;
+
     btnSiguiente.hidden = false;
     btnSiguiente.focus();
+    if (typeof emitirTonoResultado === 'function') emitirTonoResultado(esCorrecta);
+    hablarLocal(`${texto} ${explicacion.textContent}`);
+  }
+
+  function mostrarConfirmacion() {
+    estado.confirmando = true;
+    btnSiguiente.hidden = true;
+    confirmacion.hidden = false;
+    btnConfirmar.focus();
+    hablarLocal('Antes de enviar, revisa si quieres. Di sí, enviar resultado, o no, revisar.');
+  }
+
+  function confirmarResultado() {
+    if (!estado.confirmando) return;
+    document.getElementById('input-correctas').value = String(estado.correctas);
+    document.getElementById('input-total').value = String(totalPreguntas);
+    formResultado.submit();
+  }
+
+  function revisarResultado() {
+    if (!estado.confirmando) return;
+    mostrarPregunta(0);
+    contenedorOpciones.querySelector('.btn-opcion')?.focus();
+    hablarLocal('De acuerdo. Volviendo a la primera pregunta para revisar con calma.');
   }
 
   btnSiguiente.addEventListener('click', () => {
-    if (estado.indice < preguntas.length - 1) {
-      estado.indice += 1;
-      mostrarPregunta();
-      textoPregunta.focus?.();
+    if (estado.confirmando) return;
+    if (estado.indice < totalPreguntas - 1) {
+      mostrarPregunta(estado.indice + 1, true);
       return;
     }
-    document.getElementById('input-correctas').value = String(estado.correctas);
-    document.getElementById('input-total').value = String(preguntas.length);
-    formResultado.submit();
+    mostrarConfirmacion();
   });
+
+  btnConfirmar.addEventListener('click', confirmarResultado);
+  btnRevisar.addEventListener('click', revisarResultado);
 
   btnEscuchar.addEventListener('click', () => {
     const actual = preguntas[estado.indice];
-    hablarLocal(`Pregunta ${estado.indice + 1}. ${actual.pregunta}. Opciones: ${actual.opciones.join(', ')}.`);
+    const opcionesTexto = actual.opciones
+      .map((opcion, indice) => `La ${ORDINALES_OPCION[indice] || (indice + 1)} opcion ${opcion}`)
+      .join('. ');
+    hablarLocal(`Pregunta ${estado.indice + 1}. ${conPunto(actual.pregunta)} Ahora las opciones. ${opcionesTexto}.`);
   });
 
-  mostrarPregunta();
+  btnPista.addEventListener('click', () => {
+    const pista = obtenerPista(preguntas[estado.indice]);
+    if (!pista) return;
+    textoPista.textContent = `Pista: ${pista}`;
+    textoPista.hidden = false;
+    hablarLocal(`Pista. ${pista}`);
+  });
+
+  window.actividadActiva = { estado, mostrarPregunta, confirmarResultado, revisarResultado };
+  window.hablarActividad = hablarLocal;
+  mostrarPregunta(0);
+
+  // Al llegar desde "Empezar actividades" del video, anuncia la primera pregunta.
+  if (new URLSearchParams(window.location.search).has('anunciar')) {
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => {
+        if (typeof detenerVozActual === 'function') detenerVozActual();
+        hablarLocal(`${textoAnuncioPregunta(1)} ${conPunto(preguntas[0].pregunta)}`);
+      }, 400);
+    });
+  }
 </script>
 {% endif %}
 {% endblock %}

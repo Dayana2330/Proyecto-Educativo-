@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Niveles de {{ modulo.nombre }} - Aprende Jugando{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/inicio.css') }}">
+<style>
+  .contenedor-niveles { max-width: 1000px; margin: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 1.2rem; }
+  .contenedor-niveles .encabezado-inicio { gap: 0.5rem; }
+  .contenedor-niveles .pildora-titulo { padding: 0.5rem 1.8rem; }
+  .contenedor-niveles #titulo-niveles { font-size: calc(2rem * var(--factor-escala)); }
+  .contenedor-niveles .subtitulo-inicio { font-size: calc(1.5rem * var(--factor-escala)); }
+  .grid-niveles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1.2rem; width: 100%; }
+  .tarjeta-nivel { min-height: 170px; padding: 0.85rem 0.9rem; gap: 0.35rem; border-width: 5px; }
+  .etiqueta-nivel { font-size: calc(1.8rem * var(--factor-escala)); font-weight: 800; text-align: center; }
+  .titulo-nivel { font-size: calc(1.05rem * var(--factor-escala)); font-weight: 700; text-align: center; line-height: 1.3; }
+  .badge-nivel { display: inline-block; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: calc(0.85rem * var(--factor-escala)); font-weight: 700; border: 1px solid currentColor; }
+  .badge-nivel.aprobado { background: #1E5B3A; color: #A8E6C1; }
+  .badge-nivel.pendiente { background: #5A4A12; color: #F8C300; }
+  .badge-nivel.bloqueado { background: #4A4A4A; color: #DDDDDD; }
+  .porcentaje-nivel { font-size: calc(1rem * var(--factor-escala)); font-weight: 800; color: #FFFFFF; }
+  .estrellas-nivel { font-size: calc(1rem * var(--factor-escala)); letter-spacing: 0.06rem; color: #F8C300; }
+  .medalla-nivel { font-size: calc(0.85rem * var(--factor-escala)); font-weight: 800; color: #F7F0D9; }
+  .recompensas-niveles { display: inline; font-size: inherit; font-weight: 800; color: #F8C300; }
+  .tarjeta-nivel[aria-disabled="true"] { background: #4A4A4A; color: #FFFFFF; cursor: not-allowed; }
+  .tarjeta-nivel[aria-disabled="true"]:hover,
+  .tarjeta-nivel[aria-disabled="true"]:focus-visible { transform: none; box-shadow: none; background: #4A4A4A; }
+  .acciones-niveles { display: flex; justify-content: center; }
+  .btn-niveles { border-radius: 16px; padding: 0.7rem 1.2rem; font-size: calc(1rem * var(--factor-escala)); font-weight: 800; cursor: pointer; border: 3px solid var(--color-amarillo); background: transparent; color: #FFFFFF; }
+  .btn-niveles:hover, .btn-niveles:focus-visible { transform: scale(1.03); }
+  .estado-vacio { padding: 1rem; border: 2px dashed rgba(255,255,255,0.35); border-radius: 12px; text-align: center; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="contenedor-niveles" aria-labelledby="titulo-niveles"
+         data-descripcion-pantalla="Estás en la pantalla de niveles del módulo {{ modulo.nombre }}. Llevas {{ total_estrellas|default(0) }} estrellas coleccionadas. En el centro puedes elegir un nivel con el botón o diciendo su número, por ejemplo nivel 1, o diciendo el nombre del nivel. Al elegir un nivel verás primero su video y después irás directo a las preguntas. En cada tarjeta verás el porcentaje obtenido, las estrellas y la medalla cuando ya haya un intento. Más abajo está el botón Volver a mis módulos. En la parte inferior está la barra de accesibilidad con Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
+  <header class="encabezado-inicio">
+    <div class="pildora-titulo" data-descripcion="Niveles del modulo {{ modulo.nombre }}.">
+      <h1 id="titulo-niveles">Niveles de {{ modulo.nombre }}</h1>
+    </div>
+    <p class="subtitulo-inicio" data-descripcion="Elige un nivel para ver su video y luego sus actividades. Llevas {{ total_estrellas|default(0) }} estrellas coleccionadas en este modulo.">
+      Elige un nivel <span class="recompensas-niveles">· <span aria-hidden="true">★</span> {{ total_estrellas|default(0) }} estrellas</span>
+    </p>
+  </header>
+
+  {% if niveles %}
+  <div class="grid-niveles" role="group" aria-label="Niveles disponibles">
+    {% for nivel in niveles %}
+      {% set estado = 'aprobado' if nivel.aprobado else ('bloqueado' if not nivel.desbloqueado else 'pendiente') %}
+      {% set texto_estado = 'Aprobado' if nivel.aprobado else ('Bloqueado' if not nivel.desbloqueado else 'Sin intento') %}
+      {% set texto_resultado = ('Mejor resultado: ' ~ (nivel.porcentaje|round(0)|int) ~ ' por ciento.' if nivel.tiene_intento else '') %}
+      {% set estrellas = nivel.estrellas|default(0) %}
+      {% set texto_recompensa = (' Ganaste ' ~ estrellas ~ ' estrellas' ~ ('. Medalla de ' ~ nivel.medalla ~ '.' if nivel.medalla else '.') if estrellas > 0 else '') %}
+      {% set descripcion = 'Nivel ' ~ nivel.numero ~ '. ' ~ nivel.titulo ~ '. ' ~ texto_estado ~ '. ' ~ texto_resultado ~ texto_recompensa ~ ('' if not (texto_resultado or texto_recompensa) else ' ') ~ (nivel.cantidad ~ ' actividad.' if nivel.cantidad == 1 else nivel.cantidad ~ ' actividades.') ~ (' Al elegirlo verás el video y luego irás directo a las preguntas.' if nivel.desbloqueado else ' Aprueba el nivel anterior para desbloquearlo.') %}
+      {% if nivel.desbloqueado %}
+      <a href="{{ url_for('estudiante.ver_leccion', modulo_id=modulo.id, nivel=nivel.numero) }}"
+         class="tarjeta-rol tarjeta-nivel"
+         data-nivel="{{ nivel.numero }}"
+         data-titulo="{{ nivel.titulo }}"
+         data-descripcion="{{ descripcion }}"
+         aria-label="Nivel {{ nivel.numero }}: {{ nivel.titulo }}. {{ texto_estado }}{% if nivel.tiene_intento %}. {{ nivel.porcentaje|round(0)|int }} por ciento{% endif %}{% if estrellas > 0 %}. {{ estrellas }} estrellas{% endif %}">
+      {% else %}
+      <span class="tarjeta-rol tarjeta-nivel" aria-disabled="true"
+            data-nivel="{{ nivel.numero }}"
+            data-titulo="{{ nivel.titulo }}"
+            data-bloqueado="true"
+            data-descripcion="{{ descripcion }}"
+            aria-label="Nivel {{ nivel.numero }}: {{ nivel.titulo }}. Bloqueado">
+      {% endif %}
+        <span class="etiqueta-nivel">Nivel {{ nivel.numero }}</span>
+        <span class="titulo-nivel">{{ nivel.titulo }}</span>
+        <span class="badge-nivel {{ estado }}">{{ texto_estado }}</span>
+        {% if nivel.tiene_intento %}
+        <span class="porcentaje-nivel">
+          {{ nivel.porcentaje|round(0)|int }}%
+          {% if estrellas > 0 %}
+          · <span class="estrellas-nivel" aria-hidden="true">{{ '★' * estrellas }}{{ '☆' * (3 - estrellas) }}</span>
+          <span class="sr-only">{{ estrellas }} estrellas.</span>
+          {% if nivel.medalla %}
+          <span class="medalla-nivel">{{ nivel.medalla|capitalize }}</span>
+          {% endif %}
+          {% endif %}
+        </span>
+        {% endif %}
+      {% if nivel.desbloqueado %}
+      </a>
+      {% else %}
+      </span>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="estado-vacio">
+    <p>Este módulo aún no tiene niveles disponibles.</p>
+  </div>
+  {% endif %}
+
+  <div class="acciones-niveles">
+    <a class="btn-niveles" href="{{ url_for('estudiante.panel') }}"
+       data-descripcion="Volver a la selección de módulos.">Volver a mis módulos</a>
+  </div>
+</section>
+{% endblock %}

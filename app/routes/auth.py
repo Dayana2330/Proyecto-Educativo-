@@ -38,7 +38,7 @@ def login_estudiante():
                 flash("No encontramos ese nombre o codigo. Pide ayuda a tu docente para verificarlo.", "error")
                 return render_template("auth/login_estudiante.html", nombre=""), 404
             iniciar_sesion(estudiante, "estudiante")
-            flash(f"Hola, {estudiante.nombre_completo}. ?Bienvenido!", "exito")
+            flash(f"Hola, {estudiante.nombre_completo}. ¡Bienvenido!", "exito")
             siguiente = destino_seguro(request.args.get("next"), url_for("estudiante.panel"))
             return redirect(siguiente)
 
@@ -57,7 +57,7 @@ def login_estudiante():
             return render_template("auth/login_estudiante.html", nombre=""), 404
 
         iniciar_sesion(coincidencias[0], "estudiante")
-        flash(f"Hola, {coincidencias[0].nombre_completo}. ?Bienvenido!", "exito")
+        flash(f"Hola, {coincidencias[0].nombre_completo}. ¡Bienvenido!", "exito")
         siguiente = destino_seguro(request.args.get("next"), url_for("estudiante.panel"))
         return redirect(siguiente)
 

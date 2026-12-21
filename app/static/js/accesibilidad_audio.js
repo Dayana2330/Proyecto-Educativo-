@@ -31,7 +31,7 @@ const ConfigAudio = {
   tono: 1.25,
   tamanoTexto: 0,
   ultimoTextoLeido:
-    "Bienvenido a Aprende Jugando. Presiona la barra espaciadora para hablar, o elige Niño o Niña.",
+    "Bienvenido a Aprende Jugando. Presiona Control para hablar, o elige Niño o Niña.",
 };
 
 const EstadoAudio = {
@@ -41,6 +41,10 @@ const EstadoAudio = {
   fetchActual: null,
   cacheVoz: new Map(),
   videoReproduciendo: false,
+  evitarLecturaPorNavegacion: false,
+  navegandoConMouse: false,
+  ultimaVelocidad: null,
+  ultimoBloquearNavegacion: false,
 };
 window.EstadoAudio = EstadoAudio;
 
@@ -55,6 +59,13 @@ function clamp(valor, minimo, maximo) {
 
 function redondear(valor) {
   return Math.round(valor * 100) / 100;
+}
+
+function velocidadParaVoz(opciones = {}) {
+  const valor = opciones && typeof opciones.velocidad === "number"
+    ? opciones.velocidad
+    : ConfigAudio.velocidad;
+  return clamp(valor, LIMITES.velocidadMin, LIMITES.velocidadMax);
 }
 
 function guardarPreferencias() {
@@ -166,6 +177,7 @@ function textoParaVoz(texto) {
 function detenerVozActual() {
   EstadoAudio.vozToken++;
   EstadoAudio.descripcionEnCurso = false;
+  EstadoAudio.evitarLecturaPorNavegacion = false;
   if (EstadoAudio.fetchActual) {
     try { EstadoAudio.fetchActual.abort(); } catch (_e) {}
     EstadoAudio.fetchActual = null;
@@ -200,7 +212,7 @@ function hablarConNavegador(mensajeTexto, tokenActual, callbackAlTerminar, opcio
     mensaje.lang = "es-ES";
   }
   mensaje.volume = ConfigAudio.volumen;
-  mensaje.rate = ConfigAudio.velocidad;
+  mensaje.rate = velocidadParaVoz(opciones);
   mensaje.pitch = clamp(ConfigAudio.tono, LIMITES.tonoMin, LIMITES.tonoMax);
 
   const finalizar = () => {
@@ -215,7 +227,8 @@ function hablarConNavegador(mensajeTexto, tokenActual, callbackAlTerminar, opcio
 }
 
 async function hablarConServidor(mensajeTexto, tokenActual, callbackAlTerminar, opciones) {
-  const clave = `${ConfigAudio.velocidad}|${ConfigAudio.tono}|${mensajeTexto}`;
+  const velocidad = velocidadParaVoz(opciones);
+  const clave = `${velocidad}|${ConfigAudio.tono}|${mensajeTexto}`;
   let blob = EstadoAudio.cacheVoz.get(clave);
 
   if (!blob) {
@@ -226,7 +239,7 @@ async function hablarConServidor(mensajeTexto, tokenActual, callbackAlTerminar, 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         text: mensajeTexto,
-        rate: ConfigAudio.velocidad,
+        rate: velocidad,
         pitch: ConfigAudio.tono,
       }),
       signal: controlador.signal,
@@ -273,9 +286,14 @@ async function hablarConServidor(mensajeTexto, tokenActual, callbackAlTerminar, 
 }
 
 function hablar(texto, guardarComoUltimo = true, callbackAlTerminar = null, opciones = {}) {
+  const alTerminar = () => {
+    if (opciones.bloquearNavegacion) EstadoAudio.evitarLecturaPorNavegacion = false;
+    if (callbackAlTerminar) callbackAlTerminar();
+  };
+
   // No superponer la voz del sistema mientras se reproduce un video de leccion.
   if (EstadoAudio.videoReproduciendo && !opciones.forzarDuranteVideo) {
-    if (callbackAlTerminar) callbackAlTerminar();
+    alTerminar();
     return;
   }
   // Cualquier voz nueva interrumpe la anterior para evitar superposicion.
@@ -286,20 +304,25 @@ function hablar(texto, guardarComoUltimo = true, callbackAlTerminar = null, opci
   const mensajeTexto = (texto || "").trim();
   if (!mensajeTexto) {
     EstadoAudio.descripcionEnCurso = false;
-    if (callbackAlTerminar) callbackAlTerminar();
+    alTerminar();
     return;
   }
 
   if (guardarComoUltimo) {
     ConfigAudio.ultimoTextoLeido = mensajeTexto;
   }
+  EstadoAudio.ultimaVelocidad = velocidadParaVoz(opciones);
+  EstadoAudio.ultimoBloquearNavegacion = Boolean(opciones.bloquearNavegacion);
 
   anunciar(mensajeTexto);
 
+  // Mientras se escucha una respuesta o una explicacion, el mouse no debe leer otros controles.
+  if (opciones.bloquearNavegacion) EstadoAudio.evitarLecturaPorNavegacion = true;
+
   // Voz unica del sistema (servidor). Si falla, usa voz del navegador.
-  hablarConServidor(mensajeTexto, tokenActual, callbackAlTerminar, opciones).catch(() => {
+  hablarConServidor(mensajeTexto, tokenActual, alTerminar, opciones).catch(() => {
     if (tokenActual !== EstadoAudio.vozToken) return;
-    hablarConNavegador(mensajeTexto, tokenActual, callbackAlTerminar, opciones);
+    hablarConNavegador(mensajeTexto, tokenActual, alTerminar, opciones);
   });
 }
 
@@ -458,8 +481,8 @@ function describirPantalla() {
 }
 
 function leerElementoPorFoco(elemento) {
-  // Evita superposicion: durante la descripcion de pantalla no se leen elementos por mouse/foco.
-  if (EstadoAudio.descripcionEnCurso) return;
+  // Evita superposicion: ni la descripcion de pantalla ni una explicacion deben cortarse.
+  if (EstadoAudio.descripcionEnCurso || EstadoAudio.evitarLecturaPorNavegacion || EstadoAudio.navegandoConMouse) return;
   const texto = obtenerDescripcionElemento(elemento);
   if (!texto) return;
   hablar(texto);
@@ -468,7 +491,14 @@ function leerElementoPorFoco(elemento) {
 function configurarLecturaPorFoco() {
   const elementos = document.querySelectorAll("[data-descripcion]");
   elementos.forEach((elemento) => {
-    elemento.addEventListener("mouseenter", () => leerElementoPorFoco(elemento));
+    // Las opciones ya se leen con "Escuchar pregunta" y con el foco; leerlas al pasar el mouse
+    // provocaba una voz suelta justo antes de la respuesta.
+    if (!elemento.classList.contains("btn-opcion")) {
+      elemento.addEventListener("mouseenter", () => leerElementoPorFoco(elemento));
+    }
+    elemento.addEventListener("mousedown", () => { EstadoAudio.navegandoConMouse = true; });
+    elemento.addEventListener("mouseup", () => { EstadoAudio.navegandoConMouse = false; });
+    elemento.addEventListener("mouseleave", () => { EstadoAudio.navegandoConMouse = false; });
     elemento.addEventListener("focus", () => leerElementoPorFoco(elemento));
   });
 }
@@ -516,7 +546,7 @@ function anunciarMensajesFlash() {
     .join(". ");
   if (!texto) return;
   setTimeout(() => {
-    if (!EstadoAudio.descripcionEnCurso) {
+    if (!EstadoAudio.descripcionEnCurso && !EstadoAudio.evitarLecturaPorNavegacion) {
       hablar(texto);
     }
   }, 350);
