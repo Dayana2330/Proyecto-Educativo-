@@ -60,3 +60,14 @@ class Config:
     NOMBRE_MAX = 100
     INTENTOS_ADMIN_MAX = 3
     BLOQUEO_ADMIN_MINUTOS = 15
+
+    # Carga de archivos (modulos).
+    # MAX_CONTENT_LENGTH limita el tamano total del request (Flask). Se fija alto
+    # para permitir videos; la imagen se valida aparte con MAX_IMAGEN_MODULO_BYTES.
+    MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH_MB", "200")) * 1024 * 1024
+    MAX_IMAGEN_MODULO_BYTES = int(os.getenv("MAX_IMAGEN_MODULO_MB", "15")) * 1024 * 1024
+    EXTENSIONES_IMAGEN = {"png", "jpg", "jpeg", "gif", "webp"}
+    IMAGENES_MODULOS_DIR = "uploads/modulos"
+    MAX_VIDEO_MODULO_BYTES = int(os.getenv("MAX_VIDEO_MODULO_MB", "200")) * 1024 * 1024
+    EXTENSIONES_VIDEO = {"mp4", "webm", "mov"}
+    VIDEOS_MODULOS_DIR = "videos"

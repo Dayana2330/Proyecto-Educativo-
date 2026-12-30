@@ -59,11 +59,10 @@
     {% endif %}
 
     <div class="acciones-leccion">
-      <a class="btn-actividad secundario" href="{{ url_for('estudiante.panel') }}"
-         data-descripcion="Volver a la seleccion de modulos.">Volver a modulos</a>
-      {% set url_actividades = url_for('estudiante.ver_actividad', actividad_id=actividad_id, anunciar=1) if actividad_id else url_for('estudiante.ver_niveles', modulo_id=modulo.id) %}
-      <a class="btn-actividad" id="btn-empezar-actividades" href="{{ url_actividades }}"
-         data-descripcion="Empezar actividades del modulo {{ modulo.nombre }}{{ sufijo_nivel }}. Vas directo a las preguntas.">Empezar actividades</a>
+      <a class="btn-actividad secundario" href="{{ url_for('estudiante.ver_niveles', modulo_id=modulo.id) }}"
+         data-descripcion="Volver a los niveles del m?dulo {{ modulo.nombre }}.">Volver a niveles</a>
+      <a class="btn-actividad" id="btn-empezar-actividades" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=modulo.id, nivel=nivel) }}"
+         data-descripcion="Listo, empezar las actividades del nivel {{ nivel }} del m?dulo {{ modulo.nombre }}.">?Listo, empezar actividades!</a>
     </div>
   </div>
 </section>

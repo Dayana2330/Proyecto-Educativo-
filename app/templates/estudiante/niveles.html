@@ -13,7 +13,7 @@
   .grid-niveles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1.2rem; width: 100%; }
   .tarjeta-nivel { min-height: 170px; padding: 0.85rem 0.9rem; gap: 0.35rem; border-width: 5px; }
   .etiqueta-nivel { font-size: calc(1.8rem * var(--factor-escala)); font-weight: 800; text-align: center; }
-  .titulo-nivel { font-size: calc(1.05rem * var(--factor-escala)); font-weight: 700; text-align: center; line-height: 1.3; }
+  .titulo-nivel { font-size: calc(1.05rem * var(--factor-escala)); font-weight: 700; text-align: center; line-height: 1.3; min-height: 1.2em; }
   .badge-nivel { display: inline-block; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: calc(0.85rem * var(--factor-escala)); font-weight: 700; border: 1px solid currentColor; }
   .badge-nivel.aprobado { background: #1E5B3A; color: #A8E6C1; }
   .badge-nivel.pendiente { background: #5A4A12; color: #F8C300; }
@@ -34,12 +34,12 @@
 
 {% block content %}
 <section class="contenedor-niveles" aria-labelledby="titulo-niveles"
-         data-descripcion-pantalla="Estás en la pantalla de niveles del módulo {{ modulo.nombre }}. Llevas {{ total_estrellas|default(0) }} estrellas coleccionadas. En el centro puedes elegir un nivel con el botón o diciendo su número, por ejemplo nivel 1, o diciendo el nombre del nivel. Al elegir un nivel verás primero su video y después irás directo a las preguntas. En cada tarjeta verás el porcentaje obtenido, las estrellas y la medalla cuando ya haya un intento. Más abajo está el botón Volver a mis módulos. En la parte inferior está la barra de accesibilidad con Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
+         data-descripcion-pantalla="Estás en la pantalla de niveles del módulo {{ modulo.nombre }}. Llevas {{ total_estrellas|default(0) }} estrellas coleccionadas. En el centro puedes elegir un nivel con el botón o diciendo su número, por ejemplo nivel 1. Al elegir un nivel verás primero su video y después irás directo a las preguntas. Cada nivel puede tener varias actividades y las resolverás en orden. En cada tarjeta verás el porcentaje obtenido, las estrellas y la medalla cuando ya haya un intento. Más abajo está el botón Volver a mis módulos. En la parte inferior está la barra de accesibilidad con Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
   <header class="encabezado-inicio">
-    <div class="pildora-titulo" data-descripcion="Niveles del modulo {{ modulo.nombre }}.">
+    <div class="pildora-titulo" data-descripcion="Niveles del módulo {{ modulo.nombre }}.">
       <h1 id="titulo-niveles">Niveles de {{ modulo.nombre }}</h1>
     </div>
-    <p class="subtitulo-inicio" data-descripcion="Elige un nivel para ver su video y luego sus actividades. Llevas {{ total_estrellas|default(0) }} estrellas coleccionadas en este modulo.">
+    <p class="subtitulo-inicio" data-descripcion="Elige un nivel para ver su video y luego sus actividades. Llevas {{ total_estrellas|default(0) }} estrellas coleccionadas en este módulo.">
       Elige un nivel <span class="recompensas-niveles">· <span aria-hidden="true">★</span> {{ total_estrellas|default(0) }} estrellas</span>
     </p>
   </header>
@@ -48,28 +48,28 @@
   <div class="grid-niveles" role="group" aria-label="Niveles disponibles">
     {% for nivel in niveles %}
       {% set estado = 'aprobado' if nivel.aprobado else ('bloqueado' if not nivel.desbloqueado else 'pendiente') %}
-      {% set texto_estado = 'Aprobado' if nivel.aprobado else ('Bloqueado' if not nivel.desbloqueado else 'Sin intento') %}
-      {% set texto_resultado = ('Mejor resultado: ' ~ (nivel.porcentaje|round(0)|int) ~ ' por ciento.' if nivel.tiene_intento else '') %}
+      {% set texto_estado = 'Aprobado' if nivel.aprobado else ('Bloqueado' if not nivel.desbloqueado else ('Sin intento' if not nivel.tiene_intento else 'En progreso')) %}
+      {% set texto_resultado = ('Porcentaje del nivel: ' ~ (nivel.porcentaje|round(0)|int) ~ ' por ciento.' if nivel.tiene_intento else '') %}
       {% set estrellas = nivel.estrellas|default(0) %}
       {% set texto_recompensa = (' Ganaste ' ~ estrellas ~ ' estrellas' ~ ('. Medalla de ' ~ nivel.medalla ~ '.' if nivel.medalla else '.') if estrellas > 0 else '') %}
-      {% set descripcion = 'Nivel ' ~ nivel.numero ~ '. ' ~ nivel.titulo ~ '. ' ~ texto_estado ~ '. ' ~ texto_resultado ~ texto_recompensa ~ ('' if not (texto_resultado or texto_recompensa) else ' ') ~ (nivel.cantidad ~ ' actividad.' if nivel.cantidad == 1 else nivel.cantidad ~ ' actividades.') ~ (' Al elegirlo verás el video y luego irás directo a las preguntas.' if nivel.desbloqueado else ' Aprueba el nivel anterior para desbloquearlo.') %}
+      {% set descripcion = 'Nivel ' ~ nivel.numero ~ ((' ' ~ nivel.nombre) if nivel.nombre else '') ~ '. ' ~ texto_estado ~ '. ' ~ texto_resultado ~ texto_recompensa ~ ('' if not (texto_resultado or texto_recompensa) else ' ') ~ (nivel.cantidad ~ ' actividad.' if nivel.cantidad == 1 else nivel.cantidad ~ ' actividades.') ~ (' Al elegirlo verás el video y luego irás a las actividades en orden.' if nivel.desbloqueado else ' Aprueba el nivel anterior para desbloquearlo.') %}
       {% if nivel.desbloqueado %}
       <a href="{{ url_for('estudiante.ver_leccion', modulo_id=modulo.id, nivel=nivel.numero) }}"
          class="tarjeta-rol tarjeta-nivel"
          data-nivel="{{ nivel.numero }}"
-         data-titulo="{{ nivel.titulo }}"
+         data-titulo="Nivel {{ nivel.numero }}"
          data-descripcion="{{ descripcion }}"
-         aria-label="Nivel {{ nivel.numero }}: {{ nivel.titulo }}. {{ texto_estado }}{% if nivel.tiene_intento %}. {{ nivel.porcentaje|round(0)|int }} por ciento{% endif %}{% if estrellas > 0 %}. {{ estrellas }} estrellas{% endif %}">
+         aria-label="Nivel {{ nivel.numero }}{% if nivel.nombre %} {{ nivel.nombre }}{% endif %}. {{ texto_estado }}{% if nivel.tiene_intento %}. {{ nivel.porcentaje|round(0)|int }} por ciento{% endif %}{% if estrellas > 0 %}. {{ estrellas }} estrellas{% endif %}">
       {% else %}
       <span class="tarjeta-rol tarjeta-nivel" aria-disabled="true"
             data-nivel="{{ nivel.numero }}"
-            data-titulo="{{ nivel.titulo }}"
+            data-titulo="Nivel {{ nivel.numero }}"
             data-bloqueado="true"
             data-descripcion="{{ descripcion }}"
-            aria-label="Nivel {{ nivel.numero }}: {{ nivel.titulo }}. Bloqueado">
+            aria-label="Nivel {{ nivel.numero }}{% if nivel.nombre %} {{ nivel.nombre }}{% endif %}. Bloqueado">
       {% endif %}
         <span class="etiqueta-nivel">Nivel {{ nivel.numero }}</span>
-        <span class="titulo-nivel">{{ nivel.titulo }}</span>
+        <span class="titulo-nivel">{% if nivel.nombre %}{{ nivel.nombre }}{% endif %}</span>
         <span class="badge-nivel {{ estado }}">{{ texto_estado }}</span>
         {% if nivel.tiene_intento %}
         <span class="porcentaje-nivel">

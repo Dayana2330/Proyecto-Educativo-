@@ -6,7 +6,8 @@ class Actividad(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     modulo_id = db.Column(db.Integer, db.ForeignKey('modulos.id'), nullable=False)
-    nivel = db.Column(db.Integer, nullable=False)  # 1: Básico, 2: Intermedio, 3: Avanzado
+    nivel = db.Column(db.Integer, nullable=True)  # 1: Basico, 2: Intermedio, 3: Avanzado. NULL = disponible/sin asignar
+    orden = db.Column(db.Integer, nullable=False, default=0)
     titulo = db.Column(db.String(120), nullable=False)
     instruccion_audio = db.Column(db.Text, nullable=False)
     # Lista de preguntas: [{"pregunta": "...", "opciones": ["A", "B"], "correcta": "A"}]

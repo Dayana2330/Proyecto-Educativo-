@@ -39,21 +39,29 @@
 
 {% block content %}
 <section class="resultado-wrap" aria-labelledby="titulo-resultado"
-         data-descripcion-pantalla="Estás en la pantalla de resultado de la actividad {{ actividad.titulo }}. Obtuviste {{ correctas }} respuestas correctas de {{ total }}. Tu porcentaje fue {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }} en este módulo.{% else %}Todavía no ganas estrellas en este intento.{% endif %} {% if aprobado %}Aprobaste la actividad. Puedes ver tus estrellas y medallas en la pantalla de niveles, volver a tus módulos o intentarla otra vez.{% else %}No aprobaste todavía. Necesitas 80 por ciento para aprobar. Puedes ver tu porcentaje en la pantalla de niveles, usar el botón Intentar otra vez o Volver a mis módulos.{% endif %} En la parte inferior tienes los botones de ajuste: Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
+         data-descripcion-pantalla="Estás en la pantalla de resultado {% if resultado_nivel %}del nivel {{ actividad.nivel }}{% else %}de la actividad {{ actividad.titulo }}{% endif %}. Obtuviste {{ correctas }} respuestas correctas de {{ total }}. Tu porcentaje fue {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }} en este módulo.{% else %}Todavía no ganas estrellas en este intento.{% endif %} {% if aprobado %}Aprobaste. Puedes ver tu porcentaje en la pantalla de niveles, volver a tus módulos o intentarlo otra vez.{% else %}No aprobaste todavía. Necesitas 80 por ciento para aprobar. Puedes intentarlo otra vez o volver a tus módulos.{% endif %}">
   <div class="tarjeta-resultado">
-    <h1 id="titulo-resultado" class="titulo-resultado">Resultado de la actividad</h1>
-    <p class="detalle"><strong>{{ actividad.titulo }}</strong> · {{ actividad.modulo.nombre }} · Nivel {{ actividad.nivel }}</p>
+    <h1 id="titulo-resultado" class="titulo-resultado">{% if resultado_nivel %}Resultado del nivel{% else %}Resultado de la actividad{% endif %}</h1>
+    <p class="detalle">
+      <strong>{% if resultado_nivel %}Nivel {{ actividad.nivel }}{% if resumen_nivel and resumen_nivel.nombre %} - {{ resumen_nivel.nombre }}{% endif %}{% else %}{{ actividad.titulo }}{% endif %}</strong>
+      · {{ actividad.modulo.nombre }}{% if not resultado_nivel %} · Nivel {{ actividad.nivel }}{% endif %}
+    </p>
+    {% if resultado_nivel %}
+      <p class="detalle">Completaste {{ total_en_nivel }} actividad{{ 'es' if total_en_nivel != 1 else '' }} del nivel.</p>
+    {% endif %}
 
     <p class="puntaje">{{ porcentaje|round(0)|int }}%</p>
     <p class="detalle">Respuestas correctas: {{ correctas }} de {{ total }}</p>
-    <p class="detalle">Intentos realizados: {{ intentos }}</p>
+    {% if not resultado_nivel %}
+      <p class="detalle">Intentos realizados: {{ intentos }}</p>
+    {% endif %}
 
     {% if estrellas_ganadas > 0 %}
-    <p class="recompensa-resultado con-estrellas" data-descripcion="Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }} en este modulo.">
+    <p class="recompensa-resultado con-estrellas" data-descripcion="Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }} en este módulo.">
       <span aria-hidden="true">★</span> Ganaste {{ texto_estrellas }} · Medalla de {{ medalla_ganada }} · Colección: {{ texto_coleccion }}
     </p>
     {% else %}
-    <p class="recompensa-resultado" data-descripcion="Todavia no ganas estrellas. Prueba otra vez para coleccionarlas.">
+    <p class="recompensa-resultado" data-descripcion="Todavía no ganas estrellas. Prueba otra vez para coleccionarlas.">
       Sigue intentando para ganar estrellas
     </p>
     {% endif %}
@@ -65,9 +73,13 @@
     {% endif %}
 
     <div class="acciones-resultado">
-      <a class="btn-panel btn-panel-principal" href="{{ url_for('estudiante.ver_actividad', actividad_id=actividad.id) }}" data-descripcion="Intentar la actividad otra vez.">Intentar otra vez</a>
+      {% if resultado_nivel %}
+        <a class="btn-panel btn-panel-principal" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=actividad.modulo.id, nivel=actividad.nivel) }}" data-descripcion="Intentar el nivel otra vez.">Intentar otra vez</a>
+      {% else %}
+        <a class="btn-panel btn-panel-principal" href="{{ url_for('estudiante.ver_actividad', actividad_id=actividad.id) }}" data-descripcion="Intentar la actividad otra vez.">Intentar otra vez</a>
+      {% endif %}
       <a class="btn-panel" href="{{ url_for('estudiante.panel') }}" data-descripcion="Volver al panel de estudiante.">Volver a mis módulos</a>
-      <a class="btn-panel" href="{{ url_for('estudiante.ver_niveles', modulo_id=actividad.modulo.id) }}" data-descripcion="Ver los niveles del modulo y el porcentaje obtenido.">Ver niveles</a>
+      <a class="btn-panel" href="{{ url_for('estudiante.ver_niveles', modulo_id=actividad.modulo.id) }}" data-descripcion="Ver los niveles del módulo y el porcentaje obtenido.">Ver niveles</a>
     </div>
   </div>
 </section>
@@ -111,7 +123,7 @@
         }
       }, 1500);
     } catch (_error) {
-      // Si el navegador bloquea AudioContext, se mantiene la animacion visual.
+      // Si el navegador bloquea AudioContext, se mantiene la animación visual.
     }
   }
 
@@ -119,7 +131,7 @@
     if (typeof hablar !== 'function') return;
 
     const cantidadEstrellas = {{ estrellas_ganadas|default(0) }};
-    const textoResultado = `Resultado. Sacaste {{ correctas }} de {{ total }} respuestas correctas. Tu porcentaje es {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }}.{% else %}Todavia no ganas estrellas. Prueba otra vez para coleccionarlas.{% endif %} {% if aprobado %}Aprobaste la actividad.{% else %}Aun no aprobaste. Puedes intentarlo otra vez.{% endif %}`;
+    const textoResultado = `Resultado. Sacaste {{ correctas }} de {{ total }} respuestas correctas. Tu porcentaje es {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }}.{% else %}Todavía no ganas estrellas. Prueba otra vez para coleccionarlas.{% endif %} {% if aprobado %}Aprobaste.{% else %}Aún no aprobaste. Puedes intentarlo otra vez.{% endif %}`;
 
     setTimeout(() => {
       hablar(textoResultado, true, () => emitirCampanaEstrellas(cantidadEstrellas), {

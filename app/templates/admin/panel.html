@@ -184,6 +184,27 @@
                         </div>
                     </a>
                 {% endif %}
+
+                {% if permisos.actividades %}
+                    <a href="{{ url_for('admin.gestionar_niveles') }}" class="tarjeta-opcion">
+                        <div class="icono-opcion">
+                            <svg viewBox="0 0 80 80" aria-hidden="true">
+                                <polygon points="40,10 48,28 68,30 53,44 57,64 40,53 23,64 27,44 12,30 32,28" fill="#F8C300" stroke="#081C38" stroke-width="3" stroke-linejoin="round"/>
+                                <rect x="12" y="58" width="14" height="10" rx="2" fill="#1D569E"/>
+                                <rect x="33" y="52" width="14" height="16" rx="2" fill="#2f8e36"/>
+                                <rect x="54" y="46" width="14" height="22" rx="2" fill="#e46b11"/>
+                                <text x="19" y="66" text-anchor="middle" font-size="8" font-weight="800" fill="#FFFFFF">1</text>
+                                <text x="40" y="64" text-anchor="middle" font-size="8" font-weight="800" fill="#FFFFFF">2</text>
+                                <text x="61" y="61" text-anchor="middle" font-size="8" font-weight="800" fill="#FFFFFF">3</text>
+                            </svg>
+                        </div>
+                        <span class="linea-divisoria" aria-hidden="true"></span>
+                        <div class="texto-opcion">
+                            <h2>NIVELES</h2>
+                            <p>Organizar niveles por módulo</p>
+                        </div>
+                    </a>
+                {% endif %}
             </div>
         {% endif %}
     </main>

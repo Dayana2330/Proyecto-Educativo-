@@ -55,7 +55,8 @@ def create_app(config_class: type = Config):
     def archivo_muy_grande(error):
         from flask import flash, redirect, request, url_for
 
-        flash("La imagen supera el tamaño máximo permitido (5 MB).", "error")
-        return redirect(request.referrer or url_for("admin.gestionar_modulos"))
+        flash("El archivo supera el tama?o m?ximo permitido.", "error")
+        destino = request.referrer or url_for("admin.gestionar_modulos")
+        return redirect(destino)
 
     return app

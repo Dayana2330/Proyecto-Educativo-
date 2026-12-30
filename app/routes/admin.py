@@ -10,7 +10,7 @@ from werkzeug.utils import secure_filename
 
 from app.config import Config
 from app.extensions import db
-from app.models import Actividad, Administrador, Estudiante, Modulo
+from app.models import Actividad, Administrador, Estudiante, Modulo, Nivel
 from app.seguridad import normalizar_nombre, rol_requerido
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -422,17 +422,19 @@ def _guardar_imagen_modulo(archivo):
 
     nombre_seguro = secure_filename(archivo.filename)
     if "." not in nombre_seguro:
-        return None, 'La imagen debe tener una extensión válida (PNG, JPG, JPEG, GIF o WEBP).'
+        return None, "La imagen debe tener una extensi\u00f3n v\u00e1lida (PNG, JPG, JPEG, GIF o WEBP)."
 
     extension = nombre_seguro.rsplit(".", 1)[1].lower()
     if extension not in current_app.config["EXTENSIONES_IMAGEN"]:
-        return None, 'Formato de imagen no permitido. Usa PNG, JPG, JPEG, GIF o WEBP.'
+        return None, "Formato de imagen no permitido. Usa PNG, JPG, JPEG, GIF o WEBP."
 
     archivo.stream.seek(0, os.SEEK_END)
     tamanio = archivo.stream.tell()
     archivo.stream.seek(0)
-    if tamanio > current_app.config["MAX_CONTENT_LENGTH"]:
-        return None, 'La imagen supera el tamaño máximo de 5 MB.'
+    limite = int(current_app.config.get("MAX_IMAGEN_MODULO_BYTES", 15 * 1024 * 1024))
+    if tamanio > limite:
+        limite_mb = max(1, limite // (1024 * 1024))
+        return None, f"La imagen supera el l\u00edmite de {limite_mb} MB y no se puede agregar."
 
     carpeta = Path(current_app.static_folder) / current_app.config["IMAGENES_MODULOS_DIR"]
     carpeta.mkdir(parents=True, exist_ok=True)
@@ -451,6 +453,52 @@ def _eliminar_imagen_modulo(nombre):
         pass
 
 
+def _guardar_video_modulo(archivo):
+    """Valida y guarda un video de leccion subido. Devuelve (nombre_archivo, error)."""
+    if archivo is None or not archivo.filename:
+        return None, None
+
+    nombre_seguro = secure_filename(archivo.filename)
+    if "." not in nombre_seguro:
+        return None, "El video debe tener una extensi\u00f3n v\u00e1lida (MP4, WEBM o MOV)."
+
+    extension = nombre_seguro.rsplit(".", 1)[1].lower()
+    permitidas = current_app.config.get("EXTENSIONES_VIDEO", {"mp4", "webm", "mov"})
+    if extension not in permitidas:
+        return None, "Formato de video no permitido. Usa MP4, WEBM o MOV."
+
+    archivo.stream.seek(0, os.SEEK_END)
+    tamanio = archivo.stream.tell()
+    archivo.stream.seek(0)
+    limite = int(current_app.config.get("MAX_VIDEO_MODULO_BYTES", 200 * 1024 * 1024))
+    if tamanio > limite:
+        limite_mb = max(1, limite // (1024 * 1024))
+        return None, f"El video supera el l\u00edmite de {limite_mb} MB y no se puede agregar."
+
+    carpeta = Path(current_app.static_folder) / current_app.config.get("VIDEOS_MODULOS_DIR", "videos")
+    carpeta.mkdir(parents=True, exist_ok=True)
+    nombre_unico = f"{uuid.uuid4().hex}_{nombre_seguro}"
+    archivo.save(str(carpeta / nombre_unico))
+    return nombre_unico, None
+
+
+def _eliminar_video_modulo(nombre):
+    """Elimina un video subido localmente (solo archivos con prefijo uuid_)."""
+    if not nombre:
+        return
+    nombre = str(nombre).strip()
+    # No borrar URLs ni rutas absolutas ni videos base conocidos sin prefijo uuid.
+    if nombre.startswith(("http://", "https://", "/")):
+        return
+    if not re.match(r"^[a-f0-9]{32}_.+", nombre):
+        return
+    ruta = Path(current_app.static_folder) / current_app.config.get("VIDEOS_MODULOS_DIR", "videos") / nombre
+    try:
+        ruta.unlink()
+    except FileNotFoundError:
+        pass
+
+
 @admin_bp.route('/modulos', methods=['GET', 'POST'])
 @login_admin_requerido
 @permiso_requerido('modulos')
@@ -460,14 +508,13 @@ def gestionar_modulos():
     if request.method == 'POST':
         nombre = (request.form.get('nombre') or '').strip()
         descripcion_audio = (request.form.get('descripcion_audio') or '').strip()
-        video_leccion = (request.form.get('video_leccion') or '').strip() or None
         archivo_imagen = request.files.get('imagen')
-        datos_form = {'nombre': nombre, 'descripcion_audio': descripcion_audio, 'video_leccion': video_leccion or ''}
+        datos_form = {'nombre': nombre, 'descripcion_audio': descripcion_audio}
 
         if not nombre or not descripcion_audio:
-            flash('El nombre y la descripción de audio son obligatorios.', 'error')
+            flash('El nombre y la descripci?n de audio son obligatorios.', 'error')
         elif _nombre_duplicado(Modulo, 'nombre', nombre):
-            flash('Ya existe un módulo con ese nombre.', 'error')
+            flash('Ya existe un m?dulo con ese nombre.', 'error')
         else:
             imagen, error_imagen = _guardar_imagen_modulo(archivo_imagen)
             if error_imagen:
@@ -477,11 +524,10 @@ def gestionar_modulos():
                     nombre=nombre,
                     descripcion_audio=descripcion_audio,
                     imagen=imagen,
-                    video_leccion=video_leccion,
                     activo=True,
                 ))
                 db.session.commit()
-                flash(f'Módulo "{nombre}" creado correctamente.', 'exito')
+                flash(f'M?dulo "{nombre}" creado correctamente.', 'exito')
                 return redirect(url_for('admin.gestionar_modulos', ver=1))
 
     busqueda = request.args.get('q', '').strip()
@@ -511,7 +557,7 @@ def cambiar_estado_modulo(modulo_id):
     modulo.activo = not modulo.activo
     db.session.commit()
     estado = 'habilitado' if modulo.activo else 'deshabilitado'
-    flash(f'El módulo "{modulo.nombre}" ha sido {estado}.', 'exito')
+    flash(f'El m?dulo "{modulo.nombre}" ha sido {estado}.', 'exito')
     return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))
 
 
@@ -523,14 +569,13 @@ def editar_modulo(modulo_id):
     busqueda = (request.form.get('q') or '').strip()
     nombre = (request.form.get('nombre') or '').strip()
     descripcion_audio = (request.form.get('descripcion_audio') or '').strip()
-    video_leccion = (request.form.get('video_leccion') or '').strip() or None
     archivo_imagen = request.files.get('imagen')
 
     if not nombre or not descripcion_audio:
-        flash('El nombre y la descripción de audio son obligatorios.', 'error')
+        flash('El nombre y la descripci?n de audio son obligatorios.', 'error')
         return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))
     if _nombre_duplicado(Modulo, 'nombre', nombre, excluir_id=modulo.id):
-        flash('Ya existe otro módulo con ese nombre.', 'error')
+        flash('Ya existe otro m?dulo con ese nombre.', 'error')
         return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))
 
     imagen, error_imagen = _guardar_imagen_modulo(archivo_imagen)
@@ -543,9 +588,8 @@ def editar_modulo(modulo_id):
 
     modulo.nombre = nombre
     modulo.descripcion_audio = descripcion_audio
-    modulo.video_leccion = video_leccion
     db.session.commit()
-    flash(f'Módulo "{modulo.nombre}" actualizado.', 'exito')
+    flash(f'M?dulo "{modulo.nombre}" actualizado.', 'exito')
     return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))
 
 
@@ -569,6 +613,10 @@ def _cargar_preguntas(raw):
 def gestionar_actividades():
     datos_form = {}
     modulos = Modulo.query.order_by(Modulo.nombre.asc()).all()
+    niveles = Nivel.query.order_by(Nivel.modulo_id.asc(), Nivel.numero.asc()).all()
+    niveles_por_modulo = {}
+    for n in niveles:
+        niveles_por_modulo.setdefault(n.modulo_id, []).append({'numero': n.numero, 'nombre': n.nombre})
 
     if request.method == 'POST':
         modulo_id = request.form.get('modulo_id', type=int)
@@ -586,11 +634,16 @@ def gestionar_actividades():
 
         modulo = Modulo.query.get(modulo_id) if modulo_id else None
         preguntas, error_preguntas = _cargar_preguntas(preguntas_raw)
+        nivel_valido = None
+        if modulo and nivel >= 1:
+            nivel_valido = Nivel.query.filter_by(modulo_id=modulo.id, numero=nivel).first()
 
         if not modulo:
             flash('Selecciona un módulo válido.', 'error')
         elif nivel < 1:
-            flash('El nivel debe ser un número entre 1 y 10.', 'error')
+            flash('Selecciona un nivel válido.', 'error')
+        elif not nivel_valido:
+            flash('El nivel seleccionado no pertenece al módulo elegido o no existe.', 'error')
         elif not titulo or not instruccion_audio:
             flash('El título y la instrucción de audio son obligatorios.', 'error')
         elif error_preguntas:
@@ -598,7 +651,7 @@ def gestionar_actividades():
         else:
             db.session.add(Actividad(
                 modulo_id=modulo.id,
-                nivel=nivel,
+                nivel=nivel_valido.numero,
                 titulo=titulo,
                 instruccion_audio=instruccion_audio,
                 preguntas=preguntas,
@@ -625,6 +678,7 @@ def gestionar_actividades():
         mostrar_lista=ver_registros,
         busqueda=busqueda,
         datos_form=datos_form,
+        niveles_por_modulo=niveles_por_modulo,
     )
 
 
@@ -655,17 +709,23 @@ def editar_actividad(actividad_id):
     instruccion_audio = (request.form.get('instruccion_audio') or '').strip()
     preguntas, error_preguntas = _cargar_preguntas((request.form.get('preguntas_json') or '').strip())
 
+    nivel_valido = None
+    if modulo and nivel >= 1:
+        nivel_valido = Nivel.query.filter_by(modulo_id=modulo.id, numero=nivel).first()
+
     if not modulo:
         flash('Selecciona un módulo válido.', 'error')
     elif nivel < 1:
-        flash('El nivel debe ser un número entre 1 y 10.', 'error')
+        flash('Selecciona un nivel válido.', 'error')
+    elif not nivel_valido:
+        flash('El nivel seleccionado no pertenece al módulo elegido o no existe.', 'error')
     elif not titulo or not instruccion_audio:
         flash('El título y la instrucción de audio son obligatorios.', 'error')
     elif error_preguntas:
         flash(error_preguntas, 'error')
     else:
         actividad.modulo_id = modulo.id
-        actividad.nivel = nivel
+        actividad.nivel = nivel_valido.numero
         actividad.titulo = titulo
         actividad.instruccion_audio = instruccion_audio
         actividad.preguntas = preguntas
@@ -673,3 +733,242 @@ def editar_actividad(actividad_id):
         flash(f'Actividad "{actividad.titulo}" actualizada.', 'exito')
 
     return redirect(url_for('admin.gestionar_actividades', ver=1, q=busqueda))
+
+
+
+NIVELES_BASE = {
+    1: {'nombre': 'B?sico', 'color': '#2f8e36', 'descripcion': 'Nivel inicial: conceptos base y primeros ejercicios.'},
+    2: {'nombre': 'Intermedio', 'color': '#e46b11', 'descripcion': 'Nivel medio: refuerzo y mayor dificultad.'},
+    3: {'nombre': 'Avanzado', 'color': '#5d34a8', 'descripcion': 'Nivel final: retos y aplicaci?n de lo aprendido.'},
+}
+
+def _asegurar_niveles_modulo(modulo_id: int):
+    existentes = {n.numero for n in Nivel.query.filter_by(modulo_id=modulo_id).all()}
+    for numero, info in NIVELES_BASE.items():
+        if numero not in existentes:
+            db.session.add(Nivel(modulo_id=modulo_id, numero=numero, nombre=info['nombre']))
+    if len(existentes) < 3:
+        db.session.commit()
+
+
+def _contexto_niveles(modulo_id=None, busqueda=''):
+    consulta_modulos = Modulo.query
+    if busqueda:
+        consulta_modulos = consulta_modulos.filter(Modulo.nombre.ilike(f'%{busqueda}%'))
+    modulos = consulta_modulos.order_by(Modulo.nombre.asc()).all()
+    modulo_seleccionado = Modulo.query.get(modulo_id) if modulo_id else (modulos[0] if modulos else None)
+
+    resumen = []
+    disponibles = []
+    if modulo_seleccionado:
+        _asegurar_niveles_modulo(modulo_seleccionado.id)
+        niveles_db = Nivel.query.filter_by(modulo_id=modulo_seleccionado.id).order_by(Nivel.numero.asc()).all()
+        actividades = (
+            Actividad.query.filter_by(modulo_id=modulo_seleccionado.id)
+            .order_by(Actividad.nivel.asc(), Actividad.orden.asc(), Actividad.id.asc())
+            .all()
+        )
+        disponibles = [a for a in actividades if a.nivel is None]
+        numeros = [n.numero for n in niveles_db]
+        # incluir niveles que existan en actividades pero no en tabla (compatibilidad)
+        for a in actividades:
+            if a.nivel is not None and int(a.nivel) not in numeros:
+                numeros.append(int(a.nivel))
+        for numero in sorted(set(numeros)):
+            nivel_db = next((n for n in niveles_db if n.numero == numero), None)
+            base = NIVELES_BASE.get(numero, {})
+            acts = [a for a in actividades if a.nivel is not None and int(a.nivel) == numero]
+            acts.sort(key=lambda x: ((x.orden or 0), x.id))
+            resumen.append({
+                'id': nivel_db.id if nivel_db else None,
+                'numero': numero,
+                'nombre': (nivel_db.nombre if nivel_db else base.get('nombre') or f'Nivel {numero}'),
+                'color': base.get('color', '#1D569E'),
+                'descripcion': base.get('descripcion', 'Nivel personalizado para este m?dulo.'),
+                'video_leccion': (nivel_db.video_leccion if nivel_db else None),
+                'total': len(acts),
+                'activas': sum(1 for a in acts if a.activo),
+                'inactivas': sum(1 for a in acts if not a.activo),
+                'actividades': acts,
+            })
+
+    return modulos, modulo_seleccionado, resumen, disponibles
+
+
+@admin_bp.route('/niveles')
+@login_admin_requerido
+@permiso_requerido('actividades')
+def gestionar_niveles():
+    busqueda = (request.args.get('q') or '').strip()
+    modulo_id = request.args.get('modulo_id', type=int)
+    modulos, modulo_seleccionado, resumen, disponibles = _contexto_niveles(modulo_id, busqueda)
+    return render_template(
+        'admin/niveles.html',
+        modulos=modulos,
+        modulo_seleccionado=modulo_seleccionado,
+        resumen=resumen,
+        disponibles=disponibles,
+        busqueda=busqueda,
+    )
+
+
+def _resolver_video_form(prefix=''):
+    fuente = (request.form.get(f'{prefix}video_fuente') or 'url').strip().lower()
+    url = (request.form.get(f'{prefix}video_leccion') or '').strip()
+    archivo = request.files.get(f'{prefix}video_archivo')
+    quitar = request.form.get(f'{prefix}quitar_video') == '1'
+    if fuente == 'archivo':
+        if archivo and archivo.filename:
+            nombre, error = _guardar_video_modulo(archivo)
+            return nombre, error, True
+        if quitar:
+            return None, None, True
+        return None, None, False  # conservar
+    return (url or None), None, True
+
+
+@admin_bp.route('/niveles/crear', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def crear_nivel():
+    modulo_id = request.form.get('modulo_id', type=int)
+    numero = _entero_en_rango(request.form.get('numero'), 1, 10, 0)
+    nombre = (request.form.get('nombre') or '').strip()
+    busqueda = (request.form.get('q') or '').strip()
+    modulo = Modulo.query.get(modulo_id) if modulo_id else None
+
+    if not modulo:
+        flash('Selecciona un m?dulo v?lido.', 'error')
+        return redirect(url_for('admin.gestionar_niveles', q=busqueda))
+    if numero < 1:
+        flash('El n?mero de nivel debe estar entre 1 y 10.', 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
+    if not nombre:
+        nombre = NIVELES_BASE.get(numero, {}).get('nombre') or f'Nivel {numero}'
+
+    video_valor, error_video, reemplazo_video = _resolver_video_form()
+    if error_video:
+        flash(error_video, 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
+
+    existente = Nivel.query.filter_by(modulo_id=modulo.id, numero=numero).first()
+    if existente:
+        existente.nombre = nombre
+        if reemplazo_video:
+            _eliminar_video_modulo(existente.video_leccion)
+            existente.video_leccion = video_valor
+        db.session.commit()
+        flash(f'El nivel {numero} de "{modulo.nombre}" fue actualizado.', 'exito')
+    else:
+        db.session.add(Nivel(modulo_id=modulo.id, numero=numero, nombre=nombre, video_leccion=(video_valor if reemplazo_video else None)))
+        db.session.commit()
+        flash(f'Nivel {numero} "{nombre}" creado en "{modulo.nombre}".', 'exito')
+    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
+
+
+@admin_bp.route('/niveles/<int:nivel_id>/editar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def editar_nivel(nivel_id):
+    nivel = Nivel.query.get_or_404(nivel_id)
+    modulo_id = request.form.get('modulo_id', type=int) or nivel.modulo_id
+    busqueda = (request.form.get('q') or '').strip()
+    nombre = (request.form.get('nombre') or '').strip()
+
+    if not nombre:
+        nombre = NIVELES_BASE.get(nivel.numero, {}).get('nombre') or f'Nivel {nivel.numero}'
+
+    video_valor, error_video, reemplazo_video = _resolver_video_form()
+    if error_video:
+        flash(error_video, 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
+
+    nivel.nombre = nombre
+    if reemplazo_video:
+        _eliminar_video_modulo(nivel.video_leccion)
+        nivel.video_leccion = video_valor
+    db.session.commit()
+    flash(f'Nivel {nivel.numero} actualizado.', 'exito')
+    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
+
+
+@admin_bp.route('/niveles/asignar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def asignar_actividades_nivel():
+    modulo_id = request.form.get('modulo_id', type=int)
+    nivel_numero = _entero_en_rango(request.form.get('nivel_numero'), 1, 10, 0)
+    actividad_ids = request.form.getlist('actividad_ids', type=int)
+    busqueda = (request.form.get('q') or '').strip()
+    modulo = Modulo.query.get(modulo_id) if modulo_id else None
+
+    if not modulo or nivel_numero < 1:
+        flash('Selecciona un módulo y un nivel válidos.', 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
+    if not actividad_ids:
+        flash('Selecciona al menos una actividad disponible para asignar.', 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
+
+    _asegurar_niveles_modulo(modulo.id)
+    max_orden = db.session.query(db.func.max(Actividad.orden)).filter_by(modulo_id=modulo.id, nivel=nivel_numero).scalar() or 0
+    asignadas = 0
+    for aid in actividad_ids:
+        act = Actividad.query.filter_by(id=aid, modulo_id=modulo.id).first()
+        if act:
+            max_orden += 1
+            act.nivel = nivel_numero
+            act.orden = max_orden
+            asignadas += 1
+    db.session.commit()
+    flash(f'{asignadas} actividad(es) asignada(s) al nivel {nivel_numero}.', 'exito')
+    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
+
+
+@admin_bp.route('/niveles/quitar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def quitar_actividad_nivel():
+    actividad_id = request.form.get('actividad_id', type=int)
+    modulo_id = request.form.get('modulo_id', type=int)
+    busqueda = (request.form.get('q') or '').strip()
+    act = Actividad.query.get(actividad_id) if actividad_id else None
+    if not act:
+        flash('Actividad no encontrada.', 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
+    act.nivel = None
+    act.orden = 0
+    db.session.commit()
+    flash(f'La actividad "{act.titulo}" se quit? del nivel y qued? disponible.', 'exito')
+    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id or act.modulo_id, q=busqueda))
+
+
+@admin_bp.route('/niveles/mover', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def mover_actividad_nivel():
+    actividad_id = request.form.get('actividad_id', type=int)
+    direccion = (request.form.get('direccion') or '').strip()
+    modulo_id = request.form.get('modulo_id', type=int)
+    busqueda = (request.form.get('q') or '').strip()
+    act = Actividad.query.get(actividad_id) if actividad_id else None
+    if not act or act.nivel is None:
+        flash('No se pudo mover la actividad.', 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
+
+    actividades = (
+        Actividad.query.filter_by(modulo_id=act.modulo_id, nivel=act.nivel)
+        .order_by(Actividad.orden.asc(), Actividad.id.asc())
+        .all()
+    )
+    # normalizar orden
+    for idx, a in enumerate(actividades, start=1):
+        a.orden = idx
+    ids = [a.id for a in actividades]
+    if act.id in ids:
+        i = ids.index(act.id)
+        if direccion == 'subir' and i > 0:
+            actividades[i].orden, actividades[i - 1].orden = actividades[i - 1].orden, actividades[i].orden
+        elif direccion == 'bajar' and i < len(actividades) - 1:
+            actividades[i].orden, actividades[i + 1].orden = actividades[i + 1].orden, actividades[i].orden
+    db.session.commit()
+    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id or act.modulo_id, q=busqueda))

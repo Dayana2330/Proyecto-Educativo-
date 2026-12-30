@@ -1,0 +1,325 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Matemáticas - Aprende Jugando{% endblock %}
+
+{% block extra_css %}
+<style>
+  body { background: radial-gradient(ellipse at top, #14345f 0%, #081C38 55%, #06162d 100%); }
+  #contenido-principal { max-width: 100%; }
+  .math-screen { max-width: 1400px; margin: 0 auto; padding: 0.5rem 0.5rem 0; color: #fff; position: relative; }
+  .math-header { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 1rem; margin-bottom: 0.5rem; }
+  .math-left { display: flex; align-items: flex-start; gap: 0.8rem; }
+  .btn-atras { display: inline-flex; align-items: center; gap: 0.7rem; background: #C89B6D; color: #fff; border: 4px solid #F8C300; border-radius: 999px; padding: 0.7rem 1.4rem; font-size: calc(1.5rem * var(--factor-escala)); font-weight: 800; text-decoration: none; box-shadow: 0 6px 0 rgba(0,0,0,0.2); min-width: 170px; }
+  .btn-atras:hover, .btn-atras:focus-visible { transform: translateY(-2px); background: #d8ac7e; }
+  .flecha-atras { width: 0; height: 0; border-top: 14px solid transparent; border-bottom: 14px solid transparent; border-right: 22px solid #fff; }
+  .mascota-peek { width: 58px; height: 58px; margin-top: 0.8rem; filter: drop-shadow(0 4px 4px rgba(0,0,0,0.25)); }
+  .btn-ajustes { width: 68px; height: 68px; border-radius: 50%; border: 4px solid #D8DEE8; background: #5B6675; color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,0.25); margin-top: 0.4rem; }
+  .btn-ajustes:hover, .btn-ajustes:focus-visible { background: #6f7b8c; transform: translateY(-2px); }
+  .btn-ajustes svg { width: 38px; height: 38px; }
+  .math-title-wrap { text-align: center; position: relative; padding-top: 0.2rem; }
+  .math-title { font-size: calc(4.6rem * var(--factor-escala)); line-height: 1; color: #F8C300; font-weight: 900; letter-spacing: 1px; text-shadow: -4px -4px 0 #1f4f86, 4px -4px 0 #1f4f86, -4px 4px 0 #1f4f86, 4px 4px 0 #1f4f86, 0 8px 10px rgba(0,0,0,0.35); margin: 0; }
+  .title-decor { display: flex; align-items: flex-end; justify-content: center; gap: 1rem; margin-top: 0.2rem; flex-wrap: wrap; }
+  .decor-left, .decor-right { display: flex; align-items: flex-end; gap: 0.8rem; }
+  .regla { width: 130px; height: 34px; background: #f3b24a; border: 3px solid #cf7f1f; border-radius: 4px; transform: rotate(-18deg); position: relative; box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+  .regla::before { content: ""; position: absolute; left: 8px; right: 8px; top: 5px; height: 10px; background: repeating-linear-gradient(90deg, #8a4d10 0 3px, transparent 3px 12px); }
+  .suma-amiga { width: 95px; height: 95px; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.25)); }
+  .nums-decor span { font-size: calc(4rem * var(--factor-escala)); font-weight: 900; text-shadow: 2px 2px 0 rgba(0,0,0,0.2); display: inline-block; }
+  .n1 { color: #FF8A2A; transform: rotate(-10deg); } .n2 { color: #FFD23A; transform: translateY(10px); } .n3 { color: #43D3E8; transform: rotate(10deg); }
+  .math-right { display: flex; align-items: center; gap: 1rem; }
+  .score-pill { display: inline-flex; align-items: center; gap: 0.8rem; background: #23344C; border: 3px solid #52657f; border-radius: 999px; padding: 0.55rem 1.3rem 0.55rem 0.8rem; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.04); }
+  .score-star { width: 42px; height: 42px; }
+  .score-num { font-size: calc(2.2rem * var(--factor-escala)); font-weight: 900; color: #fff; }
+  .avatar { width: 92px; height: 92px; border-radius: 50%; background: #FFD9B8; border: 5px solid #E8EDF5; overflow: hidden; box-shadow: 0 6px 10px rgba(0,0,0,0.25); }
+  .avatar svg { width: 100%; height: 100%; display: block; }
+  .path-wrap { position: relative; height: 110px; margin: 0.2rem 0 -1rem; z-index: 1; pointer-events: none; }
+  .path-wrap svg { width: 100%; height: 100%; display: block; }
+  .islands-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; align-items: end; position: relative; z-index: 2; }
+  .island-card { position: relative; padding-top: 2.2rem; }
+  .banner { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 5; min-width: 250px; text-align: center; padding: 0.7rem 1.2rem; border-radius: 10px; color: #fff; font-size: calc(2.2rem * var(--factor-escala)); font-weight: 900; text-shadow: 2px 2px 0 rgba(0,0,0,0.25); box-shadow: 0 8px 0 rgba(0,0,0,0.18); }
+  .banner.green { background: linear-gradient(#57b84d, #2f8e36); border: 4px solid #8ee07d; }
+  .banner.orange { background: linear-gradient(#ff9a42, #e46b11); border: 4px solid #ffc27a; }
+  .banner.purple { background: linear-gradient(#8d59d6, #5d34a8); border: 4px solid #c6a3ff; }
+  .banner::before, .banner::after { content: ""; position: absolute; top: 10px; width: 26px; height: calc(100% - 10px); background: inherit; border: inherit; z-index: -1; }
+  .banner::before { left: -18px; transform: skewY(18deg); border-right: none; }
+  .banner::after { right: -18px; transform: skewY(-18deg); border-left: none; }
+  .island-top { border-radius: 30px 30px 0 0; min-height: 270px; padding: 2.4rem 1rem 1rem; position: relative; overflow: hidden; border: 5px solid rgba(255,255,255,0.12); border-bottom: none; }
+  .island-top.green { background: linear-gradient(180deg, #67b9f3 0%, #78d3ff 35%, #8be28a 36%, #55b95a 100%); }
+  .island-top.orange { background: linear-gradient(180deg, #79cbff 0%, #a9e4ff 40%, #8fcaf0 41%, #6f93b3 100%); }
+  .island-top.purple { background: linear-gradient(180deg, #2a1a63 0%, #5c3ea5 45%, #7f66c8 100%); }
+  .island-ground { background: linear-gradient(180deg, #d8a067 0%, #be7e45 100%); border: 5px solid #9a6336; border-top: none; border-radius: 0 0 38px 38px; padding: 0.8rem 1rem 1rem; box-shadow: 0 14px 0 #8a5832, 0 20px 18px rgba(0,0,0,0.25); }
+  .island-ground.purple-ground { background: linear-gradient(180deg, #b98763 0%, #9e6846 100%); }
+  .level-subtitle { text-align: center; font-size: calc(1.7rem * var(--factor-escala)); font-weight: 800; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.2); margin: 0.2rem 0 0.8rem; min-height: 3.2rem; }
+  .numeros-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; justify-items: center; max-width: 360px; margin: 0 auto; padding: 0.8rem 0.5rem; background: rgba(255,255,255,0.12); border-radius: 18px; }
+  .num-badge { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: calc(1.8rem * var(--factor-escala)); font-weight: 900; color: #fff; box-shadow: 0 4px 0 rgba(0,0,0,0.15); border: 3px solid rgba(255,255,255,0.35); }
+  .c1{background:#ff8a3d}.c2{background:#ffd24a;color:#5a4300}.c3{background:#59d86b}.c4{background:#4ecbff}.c5{background:#ff8fb3}
+  .c6{background:#ffb347}.c7{background:#7adf5a}.c8{background:#6aa9ff}.c9{background:#d289ff}.c10{background:#ff7a7a}
+  .conteo-row { display: flex; justify-content: center; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
+  .conteo-item { background: rgba(255,255,255,0.88); color: #20324a; border-radius: 16px; padding: 0.4rem 0.6rem; min-width: 74px; text-align: center; font-weight: 800; box-shadow: 0 4px 0 rgba(0,0,0,0.12); }
+  .conteo-objetos { font-size: 1.1rem; line-height: 1.1; min-height: 28px; }
+  .conteo-num { font-size: 1.4rem; color: #1f4f86; }
+  .comparacion-box { background: rgba(255,255,255,0.18); border-radius: 22px; padding: 1rem; text-align: center; margin: 0.4rem auto 0; max-width: 360px; }
+  .comparacion-principal { display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: calc(3.8rem * var(--factor-escala)); font-weight: 900; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.2); }
+  .cocodrilo { width: 95px; height: 70px; }
+  .comparacion-secundaria { margin-top: 0.8rem; font-size: calc(1.8rem * var(--factor-escala)); font-weight: 800; color: #fff; }
+  .tarjetas-num { display: flex; justify-content: center; gap: 0.7rem; margin-top: 0.9rem; }
+  .tarjeta-num { background: #fff; color: #23426d; border-radius: 12px; padding: 0.45rem 0.9rem; font-size: calc(1.6rem * var(--factor-escala)); font-weight: 900; box-shadow: 0 4px 0 rgba(0,0,0,0.12); min-width: 62px; text-align: center; }
+  .operaciones-box { max-width: 360px; margin: 0.2rem auto 0; display: flex; flex-direction: column; gap: 1rem; padding: 0.5rem; }
+  .operacion { display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: calc(2.8rem * var(--factor-escala)); font-weight: 900; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,0.2); }
+  .op-sign { color: #FFD24A; } .op-sign.minus { color: #7DD3FC; }
+  .suma-mini { width: 58px; height: 58px; vertical-align: middle; }
+  .trofeo { width: 92px; height: 92px; margin: 0.2rem auto 0; display: block; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.25)); }
+  .island-footer { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.9rem; }
+  .footer-side { width: 72px; display: flex; justify-content: center; align-items: flex-end; flex-shrink: 0; }
+  .footer-center { flex: 1; text-align: center; }
+  .btn-nivel { display: inline-block; border: 4px solid #fff; border-radius: 18px; padding: 0.75rem 1rem; font-size: calc(1.45rem * var(--factor-escala)); font-weight: 900; text-decoration: none; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,0.18); min-width: 180px; }
+  .btn-nivel:hover:not(.disabled), .btn-nivel:focus-visible:not(.disabled) { transform: translateY(-2px); filter: brightness(1.05); }
+  .btn-nivel.green { background: #45b44a; }
+  .btn-nivel.yellow { background: #f4c21f; color: #5a4300; }
+  .btn-nivel.gray { background: #8a8f98; color: #eceff3; }
+  .btn-nivel.disabled { opacity: 0.85; cursor: not-allowed; pointer-events: none; }
+  .estrellas { margin-top: 0.55rem; font-size: calc(2rem * var(--factor-escala)); letter-spacing: 0.2rem; }
+  .estrella.on { color: #FFD84A; text-shadow: 0 2px 0 rgba(0,0,0,0.2); }
+  .estrella.off { color: #8a93a1; }
+  .personaje-mini svg, .medalla-mini svg, .candado-mini svg { width: 72px; height: 72px; display: block; }
+  .math-spacer { height: 1rem; }
+  @media (max-width: 1150px) {
+    .islands-grid { grid-template-columns: 1fr; gap: 2rem; }
+    .path-wrap { display: none; }
+    .math-header { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    .math-left, .math-right { justify-content: center; }
+    .math-title { font-size: calc(3.2rem * var(--factor-escala)); }
+  }
+  @media (max-width: 700px) {
+    .btn-atras { min-width: 0; padding: 0.7rem 1rem; font-size: calc(1.2rem * var(--factor-escala)); }
+    .math-title { font-size: calc(2.6rem * var(--factor-escala)); }
+    .banner { min-width: 200px; font-size: calc(1.7rem * var(--factor-escala)); }
+    .comparacion-principal { font-size: calc(2.8rem * var(--factor-escala)); }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="math-screen" aria-labelledby="titulo-matematicas"
+  data-descripcion-pantalla="Estás en el módulo de Matemáticas. En la parte superior está el botón Atr?s para volver a los módulos, el título Matemáticas y tus puntos. En el centro hay tres islas con los niveles Básico, Intermedio y Avanzado. Cada isla tiene un botón para entrar al nivel. Los niveles bloqueados se abren cuando apruebas el nivel anterior. Abajo están los controles de accesibilidad: volumen, velocidad de voz, tamaño de texto y comandos de voz.">
+  <header class="math-header">
+    <div class="math-left">
+      <a class="btn-atras" href="{{ url_for('estudiante.panel') }}" data-descripcion="Atr?s. Volver a la pantalla de módulos.">
+        <span class="flecha-atras" aria-hidden="true"></span><span>Atr?s</span>
+      </a>
+      <svg class="mascota-peek" viewBox="0 0 80 80" aria-hidden="true">
+        <circle cx="40" cy="45" r="28" fill="#F4C542" stroke="#D39A1E" stroke-width="3"/>
+        <circle cx="31" cy="40" r="4" fill="#2F2A1E"/><circle cx="49" cy="40" r="4" fill="#2F2A1E"/>
+        <circle cx="32" cy="38" r="1.5" fill="#fff"/><circle cx="50" cy="38" r="1.5" fill="#fff"/>
+        <path d="M32 53 Q40 60 48 53" fill="none" stroke="#2F2A1E" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="22" cy="30" rx="7" ry="10" fill="#F4C542" stroke="#D39A1E" stroke-width="2"/>
+        <ellipse cx="58" cy="30" rx="7" ry="10" fill="#F4C542" stroke="#D39A1E" stroke-width="2"/>
+      </svg>
+      <button type="button" class="btn-ajustes" id="btn-ajustes-math" aria-label="Ajustes rápidos" data-descripcion="Ajustes rápidos. Te lleva a los controles de accesibilidad.">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14,12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49,0,0,0,.12-.61l-1.92-3.32a.49.49,0,0,0-.59-.22l-2.39.96a7.08,7.08,0,0,0-1.62-.94l-.36-2.54A.48.48,0,0,0,13.93,2H10.07a.48.48,0,0,0-.48.41L9.23,4.95a7.08,7.08,0,0,0-1.62.94l-2.39-.96a.49.49,0,0,0-.59.22L2.71,8.47a.48.48,0,0,0,.12.61l2.03,1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.83,14.12a.49.49,0,0,0-.12.61l1.92,3.32a.49.49,0,0,0,.59.22l2.39-.96c.5.38,1.03.7,1.62.94l.36,2.54a.48.48,0,0,0,.48.41h3.86a.48.48,0,0,0,.48-.41l.36-2.54c.59-.24,1.12-.56,1.62-.94l2.39.96a.49.49,0,0,0,.59-.22l1.92-3.32a.49.49,0,0,0-.12-.61ZM12,15.5A3.5,3.5,0,1,1,15.5,12,3.5,3.5,0,0,1,12,15.5Z"/></svg>
+      </button>
+    </div>
+    <div class="math-title-wrap">
+      <h1 id="titulo-matematicas" class="math-title">Matemáticas</h1>
+      <div class="title-decor" aria-hidden="true">
+        <div class="decor-left"><div class="regla"></div></div>
+        <svg class="suma-amiga" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="42" fill="#F8C300" stroke="#D79D00" stroke-width="5"/>
+          <circle cx="38" cy="42" r="4" fill="#2F2A1E"/><circle cx="62" cy="42" r="4" fill="#2F2A1E"/>
+          <circle cx="39.5" cy="40.5" r="1.5" fill="#fff"/><circle cx="63.5" cy="40.5" r="1.5" fill="#fff"/>
+          <path d="M40 58 Q50 66 60 58" fill="none" stroke="#2F2A1E" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M50 22v14M43 29h14" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+        <div class="decor-right"><div class="nums-decor"><span class="n1">1</span><span class="n2">2</span><span class="n3">3</span></div></div>
+      </div>
+    </div>
+    <div class="math-right">
+      <div class="score-pill" aria-label="Puntos: {{ puntos }}" data-descripcion="Tienes {{ puntos }} puntos.">
+        <svg class="score-star" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F8C300" stroke="#D39A1E" stroke-width="1" d="M12 2l2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 16.9 6.2 19.87l1.1-6.47L2.6 8.82l6.5-.94z"/></svg>
+        <span class="score-num">{{ puntos }}</span>
+      </div>
+      <div class="avatar" aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="50" fill="#DCECF8"/>
+          <circle cx="50" cy="42" r="18" fill="#F2C9A5"/>
+          <path d="M28 40 C28 20, 72 20, 72 40 C66 34, 58 38, 50 30 C42 38, 34 34, 28 40 Z" fill="#7A4A2E"/>
+          <circle cx="43" cy="44" r="2.5" fill="#333"/><circle cx="57" cy="44" r="2.5" fill="#333"/>
+          <path d="M45 52 Q50 56 55 52" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round"/>
+          <path d="M20 100 C20 72, 80 72, 80 100 Z" fill="#4A86C5"/>
+          <path d="M42 70 L50 82 L58 70 Z" fill="#F8C300"/>
+          <ellipse cx="50" cy="26" rx="24" ry="8" fill="#C98A4A"/>
+          <rect x="34" y="12" width="32" height="16" rx="4" fill="#D89A5A"/>
+        </svg>
+      </div>
+    </div>
+  </header>
+
+  <div class="path-wrap" aria-hidden="true">
+    <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+      <path d="M60,95 C180,40 260,40 360,70 C470,105 560,105 660,70 C760,35 860,30 960,65 C1045,92 1110,90 1140,70" fill="none" stroke="#D8A24A" stroke-width="42" stroke-linecap="round"/>
+      <path d="M60,95 C180,40 260,40 360,70 C470,105 560,105 660,70 C760,35 860,30 960,65 C1045,92 1110,90 1140,70" fill="none" stroke="#F3D37A" stroke-width="18" stroke-linecap="round" stroke-dasharray="18 16"/>
+      <circle cx="140" cy="78" r="10" fill="#FFD966"/><circle cx="620" cy="58" r="10" fill="#FFD966"/><circle cx="1085" cy="82" r="10" fill="#FFD966"/>
+    </svg>
+  </div>
+
+  {% set n1 = resumen_niveles[1] %}
+  {% set n2 = resumen_niveles[2] %}
+  {% set n3 = resumen_niveles[3] %}
+
+  <div class="islands-grid">
+    <article class="island-card" aria-label="Nivel 1 Básico. Números del 1 al 10 y nociones de cantidad.">
+      <div class="banner green">B?SICO</div>
+      <div class="island-top green">
+        <p class="level-subtitle">Números del 1 al 10<br>y nociones de cantidad</p>
+        <div class="numeros-grid" aria-label="Números del 1 al 10">
+          <span class="num-badge c1">1</span><span class="num-badge c2">2</span><span class="num-badge c3">3</span><span class="num-badge c4">4</span><span class="num-badge c5">5</span>
+          <span class="num-badge c6">6</span><span class="num-badge c7">7</span><span class="num-badge c8">8</span><span class="num-badge c9">9</span><span class="num-badge c10">10</span>
+        </div>
+        <div class="conteo-row" aria-label="Ejemplos de cantidades">
+          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true">??????</div><div class="conteo-num">3</div></div>
+          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true">???</div><div class="conteo-num">3</div></div>
+          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true" style="color:#A259E6; font-size:0.9rem;">???<br>???</div><div class="conteo-num">6</div></div>
+          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true">????</div><div class="conteo-num">2</div></div>
+        </div>
+        <span style="position:absolute;left:10px;bottom:10px;font-size:2.4rem;" aria-hidden="true">??</span>
+        <span style="position:absolute;left:55px;bottom:28px;font-size:1.3rem;" aria-hidden="true">??</span>
+        <span style="position:absolute;right:12px;bottom:10px;font-size:2.4rem;" aria-hidden="true">??</span>
+        <span style="position:absolute;right:60px;bottom:26px;font-size:1.2rem;" aria-hidden="true">??</span>
+      </div>
+      <div class="island-ground">
+        <div class="island-footer">
+          <div class="footer-side personaje-mini" aria-hidden="true">
+            <svg viewBox="0 0 80 80"><circle cx="40" cy="28" r="14" fill="#F2C9A5"/><path d="M24 26 C24 12, 56 12, 56 26 C50 22, 44 24, 40 18 C36 24, 30 22, 24 26 Z" fill="#5A3A22"/><circle cx="35" cy="30" r="2" fill="#333"/><circle cx="45" cy="30" r="2" fill="#333"/><path d="M36 36 Q40 39 44 36" fill="none" stroke="#333" stroke-width="1.5" stroke-linecap="round"/><path d="M22 80 C22 56, 58 56, 58 80 Z" fill="#4FC3A1"/><path d="M58 50 L74 38" stroke="#F2C9A5" stroke-width="5" stroke-linecap="round"/><path d="M22 56 L10 68" stroke="#F2C9A5" stroke-width="5" stroke-linecap="round"/></svg>
+          </div>
+          <div class="footer-center">
+            {% if n1.total > 0 and n1.desbloqueado %}
+              <a class="btn-nivel green" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=modulo.id, nivel=1) }}" data-descripcion="Empezar nivel 1 básico. Números del 1 al 10 y nociones de cantidad.">¡Empezar! Nivel 1</a>
+            {% elif n1.total == 0 %}
+              <span class="btn-nivel green disabled" aria-disabled="true" data-descripcion="Nivel básico. Aún no hay actividades disponibles.">¡Empezar! Nivel 1</span>
+            {% else %}
+              <span class="btn-nivel gray disabled" aria-disabled="true">Bloqueado</span>
+            {% endif %}
+            <div class="estrellas" aria-label="{{ n1.estrellas }} de 3 estrellas">
+              {% for i in range(1, 4) %}<span class="estrella {{ 'on' if i <= n1.estrellas else 'off' }}" aria-hidden="true">?</span>{% endfor %}
+            </div>
+          </div>
+          <div class="footer-side medalla-mini" aria-hidden="true">
+            <svg viewBox="0 0 80 90"><circle cx="40" cy="50" r="24" fill="#F8C300" stroke="#D89A00" stroke-width="4"/><circle cx="40" cy="50" r="16" fill="none" stroke="#FFE27A" stroke-width="3"/><path fill="#E05A47" d="M28 10 L40 28 L52 10 L52 30 L40 40 L28 30 Z"/><path fill="#fff" opacity="0.9" d="M40 40l3 6 6 .8-4.4 4.2 1.1 6-5.7-3.2-5.7 3.2 1.1-6L31 46.8l6-.8z"/></svg>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="island-card" aria-label="Nivel 2 Intermedio. Números 10 a 100, mayor que y menor que.">
+      <div class="banner orange">INTERMEDIO</div>
+      <div class="island-top orange">
+        <p class="level-subtitle">Números 10?100,<br>mayor que y menor que</p>
+        <div class="comparacion-box">
+          <div class="comparacion-principal" aria-label="25 es menor que 80">
+            <span>25</span>
+            <svg class="cocodrilo" viewBox="0 0 120 80" aria-hidden="true"><path d="M10 40 L95 10 L95 28 L38 40 L95 52 L95 70 Z" fill="#63C35A" stroke="#3E8F3A" stroke-width="4" stroke-linejoin="round"/><circle cx="78" cy="28" r="5" fill="#fff"/><circle cx="80" cy="28" r="2.5" fill="#2F2A1E"/><circle cx="78" cy="52" r="5" fill="#fff"/><circle cx="80" cy="52" r="2.5" fill="#2F2A1E"/><path d="M42 40 L52 34 L62 40 L72 34 L82 40" fill="none" stroke="#fff" stroke-width="2"/></svg>
+            <span>80</span>
+          </div>
+          <div class="comparacion-secundaria">25 &lt; 80</div>
+          <div class="tarjetas-num" aria-label="Ejemplos: 10, 50 y 100">
+            <span class="tarjeta-num">10</span><span class="tarjeta-num">50</span><span class="tarjeta-num">100</span>
+          </div>
+        </div>
+        <span style="position:absolute;left:12px;top:45px;font-size:3rem;" aria-hidden="true">???</span>
+        <span style="position:absolute;right:18px;top:38px;font-size:2.6rem;" aria-hidden="true">??</span>
+      </div>
+      <div class="island-ground">
+        <div class="island-footer">
+          <div class="footer-side personaje-mini" aria-hidden="true">
+            <svg viewBox="0 0 80 80"><circle cx="40" cy="30" r="14" fill="#F2C9A5"/><ellipse cx="40" cy="18" rx="18" ry="5" fill="#C98A4A"/><rect x="28" y="8" width="24" height="12" rx="3" fill="#D89A5A"/><circle cx="35" cy="32" r="2" fill="#333"/><circle cx="45" cy="32" r="2" fill="#333"/><path d="M36 38 Q40 41 44 38" fill="none" stroke="#333" stroke-width="1.5" stroke-linecap="round"/><path d="M22 80 C22 56, 58 56, 58 80 Z" fill="#4A86C5"/><path d="M42 62 L50 72 L58 62 Z" fill="#F8C300"/></svg>
+          </div>
+          <div class="footer-center">
+            {% if n2.total > 0 and n2.desbloqueado %}
+              <a class="btn-nivel yellow" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=modulo.id, nivel=2) }}" data-descripcion="Jugar nivel 2 intermedio. Números del 10 al 100, mayor que y menor que.">¡Jugar!</a>
+            {% elif n2.total == 0 %}
+              <span class="btn-nivel yellow disabled" aria-disabled="true" data-descripcion="Nivel intermedio. Aún no hay actividades disponibles.">?Jugar!</span>
+            {% else %}
+              <span class="btn-nivel gray disabled" aria-disabled="true" data-descripcion="Nivel intermedio bloqueado. Completa el nivel básico para desbloquearlo.">Bloqueado</span>
+            {% endif %}
+            <div class="estrellas" aria-label="{{ n2.estrellas }} de 3 estrellas">
+              {% for i in range(1, 4) %}<span class="estrella {{ 'on' if i <= n2.estrellas else 'off' }}" aria-hidden="true">?</span>{% endfor %}
+            </div>
+          </div>
+          <div class="footer-side" aria-hidden="true">
+            {% if n2.desbloqueado and n2.completadas >= n2.total and n2.total > 0 %}
+              <div class="medalla-mini"><svg viewBox="0 0 80 90"><circle cx="40" cy="50" r="24" fill="#F8C300" stroke="#D89A00" stroke-width="4"/><circle cx="40" cy="50" r="16" fill="none" stroke="#FFE27A" stroke-width="3"/><path fill="#E05A47" d="M28 10 L40 28 L52 10 L52 30 L40 40 L28 30 Z"/><path fill="#fff" opacity="0.9" d="M40 40l3 6 6 .8-4.4 4.2 1.1 6-5.7-3.2-5.7 3.2 1.1-6L31 46.8l6-.8z"/></svg></div>
+            {% else %}
+              <div class="candado-mini" aria-label="Nivel bloqueado"><svg viewBox="0 0 80 80"><defs><linearGradient id="lg1" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#FFE27A"/><stop offset="100%" stop-color="#E0A800"/></linearGradient></defs><rect x="18" y="34" width="44" height="34" rx="8" fill="url(#lg1)" stroke="#C88A00" stroke-width="3"/><path d="M28 34 L28 24 C28 12 52 12 52 24 L52 34" fill="none" stroke="#D8DEE8" stroke-width="7" stroke-linecap="round"/><circle cx="40" cy="50" r="4" fill="#7A5A00"/><rect x="38" y="50" width="4" height="8" rx="2" fill="#7A5A00"/></svg></div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="island-card" aria-label="Nivel 3 Avanzado. Sumas y restas de un d?gito.">
+      <div class="banner purple">AVANZADO</div>
+      <div class="island-top purple">
+        <p class="level-subtitle">Sumas y restas<br>de un d?gito</p>
+        <div class="operaciones-box">
+          <div class="operacion" aria-label="3 más 4 igual a 7">
+            <span style="color:#FFB36B;">3</span>
+            <svg class="suma-mini" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="24" fill="#F8C300" stroke="#D79D00" stroke-width="3"/><circle cx="23" cy="26" r="2.2" fill="#2F2A1E"/><circle cx="37" cy="26" r="2.2" fill="#2F2A1E"/><path d="M24 36 Q30 41 36 36" fill="none" stroke="#2F2A1E" stroke-width="2" stroke-linecap="round"/><path d="M30 14v10M25 19h10" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>
+            <span style="color:#FFB36B;">4</span><span class="op-eq">=</span><span style="color:#FFB36B;">7</span>
+          </div>
+          <div class="operacion" aria-label="8 menos 2 igual a 6">
+            <span style="color:#9FD7FF;">8</span><span class="op-sign minus" style="font-size:3.2rem; line-height:1;">?</span><span style="color:#FF8FB3;">2</span><span class="op-eq">=</span><span style="color:#C7A6FF;">6</span>
+          </div>
+          <svg class="trofeo" viewBox="0 0 90 90" aria-hidden="true"><path d="M20 18 H70 V30 C70 50 58 62 45 66 C32 62 20 50 20 30 Z" fill="#F8C300" stroke="#D89A00" stroke-width="3"/><path d="M20 24 H12 C10 24 8 26 8 30 V34 C8 42 14 48 24 48" fill="none" stroke="#D89A00" stroke-width="3"/><path d="M70 24 H78 C80 24 82 26 82 30 V34 C82 42 76 48 66 48" fill="none" stroke="#D89A00" stroke-width="3"/><rect x="38" y="64" width="14" height="8" fill="#D89A00"/><rect x="28" y="72" width="34" height="8" rx="3" fill="#F8C300" stroke="#D89A00" stroke-width="2"/><path fill="#FFF3A6" d="M45 30l3 6 6 .8-4.4 4.2 1.1 6-5.7-3.2-5.7 3.2 1.1-6L36 36.8l6-.8z"/></svg>
+        </div>
+        <span style="position:absolute;left:18px;top:28px;font-size:1.8rem;" aria-hidden="true">??</span>
+        <span style="position:absolute;right:22px;top:22px;font-size:1.4rem;" aria-hidden="true">?</span>
+        <span style="position:absolute;right:60px;top:70px;font-size:2.2rem;" aria-hidden="true">??</span>
+        <span style="position:absolute;right:16px;bottom:70px;font-size:2.4rem;" aria-hidden="true">??</span>
+      </div>
+      <div class="island-ground purple-ground">
+        <div class="island-footer">
+          <div class="footer-side" aria-hidden="true"></div>
+          <div class="footer-center">
+            {% if n3.total > 0 and n3.desbloqueado %}
+              <a class="btn-nivel yellow" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=modulo.id, nivel=3) }}" data-descripcion="Desafío avanzado. Sumas y restas de un dígito.">Desafío</a>
+            {% elif n3.total == 0 %}
+              <span class="btn-nivel gray disabled" aria-disabled="true" data-descripcion="Nivel avanzado. Aún no hay actividades disponibles.">Desaf?o</span>
+            {% else %}
+              <span class="btn-nivel gray disabled" aria-disabled="true" data-descripcion="Nivel avanzado bloqueado. Completa el nivel intermedio para desbloquearlo.">Desaf?o</span>
+            {% endif %}
+            <div class="estrellas" aria-label="{{ n3.estrellas }} de 3 estrellas">
+              {% for i in range(1, 4) %}<span class="estrella {{ 'on' if i <= n3.estrellas else 'off' }}" aria-hidden="true">?</span>{% endfor %}
+            </div>
+          </div>
+          <div class="footer-side" aria-hidden="true">
+            {% if n3.desbloqueado and n3.completadas >= n3.total and n3.total > 0 %}
+              <div class="medalla-mini"><svg viewBox="0 0 80 90"><circle cx="40" cy="50" r="24" fill="#F8C300" stroke="#D89A00" stroke-width="4"/><circle cx="40" cy="50" r="16" fill="none" stroke="#FFE27A" stroke-width="3"/><path fill="#E05A47" d="M28 10 L40 28 L52 10 L52 30 L40 40 L28 30 Z"/><path fill="#fff" opacity="0.9" d="M40 40l3 6 6 .8-4.4 4.2 1.1 6-5.7-3.2-5.7 3.2 1.1-6L31 46.8l6-.8z"/></svg></div>
+            {% else %}
+              <div class="candado-mini" aria-label="Nivel bloqueado"><svg viewBox="0 0 80 80"><defs><linearGradient id="lg2" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#FFE27A"/><stop offset="100%" stop-color="#E0A800"/></linearGradient></defs><rect x="18" y="34" width="44" height="34" rx="8" fill="url(#lg2)" stroke="#C88A00" stroke-width="3"/><path d="M28 34 L28 24 C28 12 52 12 52 24 L52 34" fill="none" stroke="#D8DEE8" stroke-width="7" stroke-linecap="round"/><circle cx="40" cy="50" r="4" fill="#7A5A00"/><rect x="38" y="50" width="4" height="8" rx="2" fill="#7A5A00"/></svg></div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <div class="math-spacer"></div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    const btn = document.getElementById('btn-ajustes-math');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      const target = document.querySelector('.barra-accesibilidad') || document.getElementById('btn-volumen');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const foco = document.getElementById('btn-volumen') || target.querySelector('button');
+        if (foco) foco.focus({ preventScroll: true });
+      }
+    });
+  })();
+</script>
+{% endblock %}
+

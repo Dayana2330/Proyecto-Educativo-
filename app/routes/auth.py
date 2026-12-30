@@ -15,14 +15,14 @@ auth_bp = Blueprint("auth", __name__)
 # ------------------------------------------------------------------
 @auth_bp.route("/login-estudiante", methods=["GET", "POST"])
 def login_estudiante():
-    """Ingreso del estudiante por nombre completo o codigo de 4 d?gitos (sin contrase?a)."""
+    """Ingreso del estudiante por nombre completo o codigo de 4 d?gitos (sin contraseña)."""
     actual = usuario_actual()
     if actual is not None:
         if session.get("rol") == "estudiante":
             return redirect(url_for("estudiante.panel"))
-        # Si hab?a sesi?n de admin, se cierra para permitir ingreso como estudiante.
+        # Si hab?a sesión de admin, se cierra para permitir ingreso como estudiante.
         cerrar_sesion()
-        flash("Se cerr? la sesi?n de administrador para ingresar como estudiante.", "info")
+        flash("Se cerr? la sesión de administrador para ingresar como estudiante.", "info")
 
     nombre = ""
     if request.method == "POST":
@@ -43,7 +43,7 @@ def login_estudiante():
             return redirect(siguiente)
 
         if len(nombre) < Config.NOMBRE_MIN or len(nombre) > Config.NOMBRE_MAX:
-            flash("Escribe tu nombre completo o tu codigo de 4 n?meros para ingresar.", "error")
+            flash("Escribe tu nombre completo o tu codigo de 4 números para ingresar.", "error")
             return render_template("auth/login_estudiante.html", nombre=""), 400
 
         nombre_buscado = normalizar_nombre(nombre)

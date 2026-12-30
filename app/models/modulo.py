@@ -13,3 +13,4 @@ class Modulo(db.Model):
     activo = db.Column(db.Boolean, default=True, nullable=False)
 
     actividades = db.relationship('Actividad', backref='modulo', lazy=True)
+    niveles = db.relationship('Nivel', backref='modulo', lazy=True, cascade='all, delete-orphan')

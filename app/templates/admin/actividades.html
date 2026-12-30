@@ -5,6 +5,103 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestión de Actividades - Aprende Jugando</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_estudiantes.css') }}">
+    <style>
+        .seccion-opciones {
+            margin-top: 0.25rem;
+            padding: 1rem 1rem 0.5rem;
+            border: 1px solid #D7DFEA;
+            border-radius: 14px;
+            background: #F8FAFC;
+        }
+        .seccion-opciones-titulo {
+            color: #081C38;
+            font-size: 1rem;
+            font-weight: 800;
+            margin-bottom: 0.25rem;
+        }
+        .seccion-opciones-ayuda {
+            color: #475569;
+            font-size: 0.88rem;
+            margin-bottom: 0.9rem;
+            line-height: 1.4;
+        }
+        .lista-opciones { display: flex; flex-direction: column; gap: 0.7rem; }
+        .fila-opcion {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 0.75rem;
+            align-items: center;
+            padding: 0.7rem 0.8rem;
+            background: #FFFFFF;
+            border: 1px solid #D7DFEA;
+            border-radius: 12px;
+        }
+        .opcion-correcta-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            color: #081C38;
+            font-weight: 700;
+            font-size: 0.9rem;
+            white-space: nowrap;
+        }
+        .opcion-correcta-wrap input[type="radio"] {
+            width: 20px;
+            height: 20px;
+            accent-color: #2F855A;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .fila-opcion .input-simple { margin: 0; }
+        .btn-quitar-opcion {
+            border: 1px solid #F3C7C7;
+            background: #FFF7F7;
+            color: #991B1B;
+            border-radius: 10px;
+            padding: 0.6rem 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .btn-quitar-opcion:hover { background: #FEE2E2; }
+        .btn-quitar-opcion:disabled { opacity: 0.45; cursor: not-allowed; }
+        .acciones-opciones {
+            margin-top: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+        }
+        .btn-agregar-opcion {
+            background: #FFFFFF;
+            color: #081C38;
+            border: 2px solid #F8C300;
+            border-radius: 10px;
+            padding: 0.7rem 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .btn-agregar-opcion:hover { background: #FFF9DB; }
+        .btn-agregar-opcion:disabled { opacity: 0.5; cursor: not-allowed; }
+        .contador-opciones { color: #475569; font-size: 0.88rem; font-weight: 600; }
+        .error-opciones {
+            display: none;
+            margin-top: 0.75rem;
+            padding: 0.75rem 0.9rem;
+            border-radius: 10px;
+            background: #FEE2E2;
+            color: #991B1B;
+            font-weight: 600;
+            font-size: 0.92rem;
+        }
+        .error-opciones.visible { display: block; }
+        .ayuda-campo { display:block; margin-top:0.35rem; color:#475569; font-size:0.86rem; }
+        @media (max-width: 700px) {
+            .fila-opcion { grid-template-columns: 1fr; gap: 0.55rem; align-items: stretch; }
+            .opcion-correcta-wrap { justify-content: flex-start; }
+        }
+    </style>
 </head>
 <body>
     <header class="barra-superior">
@@ -64,8 +161,9 @@
 
         <section class="tarjeta-bloque" aria-labelledby="titulo-registrar">
             <h2 id="titulo-registrar" class="titulo-tarjeta">Registrar Nueva Actividad</h2>
-            <form action="{{ url_for('admin.gestionar_actividades') }}" method="POST" novalidate>
+            <form id="form-crear-actividad" action="{{ url_for('admin.gestionar_actividades') }}" method="POST" novalidate>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="preguntas_json" id="preguntas_json" value="{{ datos_form.get('preguntas_json', '') }}">
                 <div class="grid-registro">
                     <div class="columna-datos">
                         <div class="grupo-campo">
@@ -80,9 +178,11 @@
                             </select>
                         </div>
                         <div class="grupo-campo">
-                            <label for="nivel">Nivel (1 a 10)</label>
-                            <input type="number" id="nivel" name="nivel" min="1" max="10" class="input-simple"
-                                   value="{{ datos_form.get('nivel', '') }}" required>
+                            <label for="nivel">Nivel</label>
+                            <select id="nivel" name="nivel" class="input-simple" required disabled>
+                                <option value="">Primero selecciona un módulo</option>
+                            </select>
+                            <small id="ayuda-nivel" class="ayuda-campo">Selecciona un módulo para ver sus niveles disponibles.</small>
                         </div>
                         <div class="grupo-campo">
                             <label for="titulo">Título de la actividad</label>
@@ -97,10 +197,21 @@
                                    value="{{ datos_form.get('instruccion_audio', '') }}" required>
                         </div>
                         <div class="grupo-campo">
-                            <label for="preguntas_json">Preguntas (JSON)</label>
-                            <textarea id="preguntas_json" name="preguntas_json" class="input-simple" rows="6" required
-                                      placeholder='[{"pregunta":"2 + 2 = ?","opciones":["3","4"],"respuesta":"4"}]'>{{ datos_form.get('preguntas_json', '') }}</textarea>
-                            <small>Formato: lista JSON de preguntas.</small>
+                            <label for="pregunta_crear">Pregunta</label>
+                            <input type="text" id="pregunta_crear" class="input-simple"
+                                   placeholder="Ej. 7 + 3 = ?">
+                        </div>
+                        <div class="grupo-campo">
+                            <div class="seccion-opciones">
+                                <p class="seccion-opciones-titulo">Agregar opciones de respuesta</p>
+                                <p class="seccion-opciones-ayuda">Escribe las opciones y marca cuál es la respuesta correcta. Mínimo 2 y máximo 5 opciones.</p>
+                                <div id="opciones-crear" class="lista-opciones" aria-label="Opciones de respuesta"></div>
+                                <div class="acciones-opciones">
+                                    <button type="button" id="btn-agregar-opcion-crear" class="btn-agregar-opcion">+ Agregar opción</button>
+                                    <span id="contador-opciones-crear" class="contador-opciones">0 de 5 opciones</span>
+                                </div>
+                                <div id="error-opciones-crear" class="error-opciones" role="alert" aria-live="polite"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -131,7 +242,7 @@
                                         <div class="cabecera-estudiante">
                                             <div>
                                                 <strong>{{ act.titulo }}</strong>
-                                                <p>Módulo: {{ act.modulo.nombre }} · Nivel {{ act.nivel }}</p>
+                                                <p>Módulo: {{ act.modulo.nombre }} · Nivel {{ act.nivel if act.nivel is not none else 'Sin asignar' }}</p>
                                                 <small>{{ act.instruccion_audio }}</small>
                                             </div>
                                             <span class="badge-estado {{ 'activo' if act.activo else 'inactivo' }}">
@@ -149,7 +260,7 @@
                                             <button type="button" class="btn-accion btn-editar-perfil btn-editar-actividad"
                                                     data-id="{{ act.id }}"
                                                     data-modulo-id="{{ act.modulo_id }}"
-                                                    data-nivel="{{ act.nivel }}"
+                                                    data-nivel="{{ act.nivel if act.nivel is not none else '' }}"
                                                     data-titulo="{{ act.titulo|e }}"
                                                     data-instruccion="{{ act.instruccion_audio|e }}"
                                                     data-preguntas='{{ act.preguntas|tojson }}'>
@@ -176,17 +287,22 @@
             <form id="form-editar-actividad" method="POST" class="form-modal">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="q" value="{{ busqueda }}">
+                <input type="hidden" name="preguntas_json" id="edit_preguntas">
                 <div class="grupo-campo">
                     <label for="edit_modulo_id">Módulo</label>
                     <select id="edit_modulo_id" name="modulo_id" class="input-simple" required>
+                        <option value="">Selecciona un módulo</option>
                         {% for modulo in modulos %}
                             <option value="{{ modulo.id }}">{{ modulo.nombre }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="grupo-campo">
-                    <label for="edit_nivel">Nivel (1 a 10)</label>
-                    <input type="number" id="edit_nivel" name="nivel" min="1" max="10" class="input-simple" required>
+                    <label for="edit_nivel">Nivel</label>
+                    <select id="edit_nivel" name="nivel" class="input-simple" required disabled>
+                        <option value="">Primero selecciona un módulo</option>
+                    </select>
+                    <small id="ayuda-edit-nivel" class="ayuda-campo">Selecciona un módulo para ver sus niveles disponibles.</small>
                 </div>
                 <div class="grupo-campo">
                     <label for="edit_titulo">Título</label>
@@ -197,8 +313,20 @@
                     <input type="text" id="edit_instruccion" name="instruccion_audio" class="input-simple" required>
                 </div>
                 <div class="grupo-campo">
-                    <label for="edit_preguntas">Preguntas (JSON)</label>
-                    <textarea id="edit_preguntas" name="preguntas_json" class="input-simple" rows="6" required></textarea>
+                    <label for="edit_pregunta">Pregunta</label>
+                    <input type="text" id="edit_pregunta" class="input-simple" placeholder="Ej. 7 + 3 = ?">
+                </div>
+                <div class="grupo-campo">
+                    <div class="seccion-opciones">
+                        <p class="seccion-opciones-titulo">Agregar opciones de respuesta</p>
+                        <p class="seccion-opciones-ayuda">Escribe las opciones y marca cuál es la respuesta correcta. Mínimo 2 y máximo 5 opciones.</p>
+                        <div id="opciones-editar" class="lista-opciones" aria-label="Opciones de respuesta"></div>
+                        <div class="acciones-opciones">
+                            <button type="button" id="btn-agregar-opcion-editar" class="btn-agregar-opcion">+ Agregar opción</button>
+                            <span id="contador-opciones-editar" class="contador-opciones">0 de 5 opciones</span>
+                        </div>
+                        <div id="error-opciones-editar" class="error-opciones" role="alert" aria-live="polite"></div>
+                    </div>
                 </div>
                 <div class="botones-modal">
                     <button type="button" id="btn-cerrar-modal-actividad" class="btn-accion btn-deshabilitar">Cancelar</button>
@@ -209,26 +337,329 @@
     </div>
 
     <script>
-        const modal = document.getElementById('modal-actividad');
-        const form = document.getElementById('form-editar-actividad');
-        document.querySelectorAll('.btn-editar-actividad').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                form.action = `/admin/actividades/${btn.dataset.id}/editar`;
-                document.getElementById('edit_modulo_id').value = btn.dataset.moduloId || '';
-                document.getElementById('edit_nivel').value = btn.dataset.nivel || '';
-                document.getElementById('edit_titulo').value = btn.dataset.titulo || '';
-                document.getElementById('edit_instruccion').value = btn.dataset.instruccion || '';
-                try {
-                    const preguntas = JSON.parse(btn.dataset.preguntas || '[]');
-                    document.getElementById('edit_preguntas').value = JSON.stringify(preguntas, null, 2);
-                } catch (e) {
-                    document.getElementById('edit_preguntas').value = btn.dataset.preguntas || '[]';
+        (function () {
+            const NIVELES_POR_MODULO = {{ niveles_por_modulo|tojson }};
+
+            function obtenerNiveles(moduloId) {
+                if (!moduloId) return [];
+                return NIVELES_POR_MODULO[String(moduloId)] || NIVELES_POR_MODULO[moduloId] || [];
+            }
+
+            function poblarNiveles(selectEl, ayudaEl, moduloId, nivelSeleccionado) {
+                const niveles = obtenerNiveles(moduloId);
+                selectEl.innerHTML = '';
+
+                if (!moduloId) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'Primero selecciona un módulo';
+                    selectEl.appendChild(opt);
+                    selectEl.disabled = true;
+                    if (ayudaEl) ayudaEl.textContent = 'Selecciona un módulo para ver sus niveles disponibles.';
+                    return;
                 }
-                modal.hidden = false;
+
+                if (!niveles.length) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'No hay niveles creados en este módulo';
+                    selectEl.appendChild(opt);
+                    selectEl.disabled = true;
+                    if (ayudaEl) ayudaEl.textContent = 'Este módulo no tiene niveles creados. Crea niveles en la sección Niveles.';
+                    return;
+                }
+
+                const placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = 'Selecciona un nivel';
+                selectEl.appendChild(placeholder);
+
+                niveles.forEach(function (n) {
+                    const opt = document.createElement('option');
+                    opt.value = String(n.numero);
+                    opt.textContent = 'Nivel ' + n.numero + ' - ' + n.nombre;
+                    if (nivelSeleccionado && String(n.numero) === String(nivelSeleccionado)) {
+                        opt.selected = true;
+                    }
+                    selectEl.appendChild(opt);
+                });
+
+                selectEl.disabled = false;
+                if (ayudaEl) ayudaEl.textContent = 'Selecciona el nivel donde se guardará esta actividad.';
+            }
+
+            // --- Crear ---
+            const moduloCrear = document.getElementById('modulo_id');
+            const nivelCrear = document.getElementById('nivel');
+            const ayudaNivelCrear = document.getElementById('ayuda-nivel');
+            const nivelInicialCrear = {{ (datos_form.get('nivel') or '')|tojson }};
+
+            function actualizarNivelesCrear() {
+                poblarNiveles(nivelCrear, ayudaNivelCrear, moduloCrear.value, nivelInicialCrear);
+            }
+            moduloCrear.addEventListener('change', function () {
+                // al cambiar módulo manualmente, no forzar selección previa
+                poblarNiveles(nivelCrear, ayudaNivelCrear, moduloCrear.value, '');
             });
-        });
-        document.getElementById('btn-cerrar-modal-actividad').addEventListener('click', () => { modal.hidden = true; });
-        modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+            // inicializar (preserva selección si hubo error de validación)
+            poblarNiveles(nivelCrear, ayudaNivelCrear, moduloCrear.value, nivelInicialCrear);
+
+            // --- Editar ---
+            const moduloEditar = document.getElementById('edit_modulo_id');
+            const nivelEditar = document.getElementById('edit_nivel');
+            const ayudaNivelEditar = document.getElementById('ayuda-edit-nivel');
+            moduloEditar.addEventListener('change', function () {
+                poblarNiveles(nivelEditar, ayudaNivelEditar, moduloEditar.value, '');
+            });
+
+            function crearConstructorOpciones(config) {
+                const contenedor = document.getElementById(config.contenedorId);
+                const btnAgregar = document.getElementById(config.btnAgregarId);
+                const contador = document.getElementById(config.contadorId);
+                const errorBox = document.getElementById(config.errorId);
+                const radioName = config.radioName;
+                const max = 5;
+                const min = 2;
+
+                function mostrarError(msg) {
+                    errorBox.textContent = msg || '';
+                    errorBox.classList.toggle('visible', !!msg);
+                }
+
+                function valoresActuales() {
+                    return Array.from(contenedor.querySelectorAll('.input-opcion')).map(function (input, idx) {
+                        const fila = input.closest('.fila-opcion');
+                        const radio = fila.querySelector('input[type="radio"]');
+                        return { texto: input.value, correcta: radio.checked, indice: idx };
+                    });
+                }
+
+                function actualizarEstado() {
+                    const filas = contenedor.querySelectorAll('.fila-opcion');
+                    contador.textContent = filas.length + ' de ' + max + ' opciones';
+                    btnAgregar.disabled = filas.length >= max;
+                    filas.forEach(function (fila) {
+                        const btn = fila.querySelector('.btn-quitar-opcion');
+                        btn.disabled = filas.length <= min;
+                    });
+                }
+
+                function agregarOpcion(valor, marcada) {
+                    const filas = contenedor.querySelectorAll('.fila-opcion');
+                    if (filas.length >= max) return;
+                    const indice = filas.length;
+                    const fila = document.createElement('div');
+                    fila.className = 'fila-opcion';
+
+                    const labelRadio = document.createElement('label');
+                    labelRadio.className = 'opcion-correcta-wrap';
+                    const radio = document.createElement('input');
+                    radio.type = 'radio';
+                    radio.name = radioName;
+                    radio.value = String(indice);
+                    radio.checked = !!marcada;
+                    radio.addEventListener('change', function () { mostrarError(''); });
+                    const textoRadio = document.createElement('span');
+                    textoRadio.textContent = 'Correcta';
+                    labelRadio.appendChild(radio);
+                    labelRadio.appendChild(textoRadio);
+
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.className = 'input-simple input-opcion';
+                    input.placeholder = 'Opción ' + (indice + 1);
+                    input.value = valor || '';
+                    input.maxLength = 120;
+                    input.addEventListener('input', function () { mostrarError(''); });
+
+                    const btnQuitar = document.createElement('button');
+                    btnQuitar.type = 'button';
+                    btnQuitar.className = 'btn-quitar-opcion';
+                    btnQuitar.textContent = 'Quitar';
+                    btnQuitar.addEventListener('click', function () {
+                        const actuales = valoresActuales();
+                        if (actuales.length <= min) return;
+                        const eraCorrecta = radio.checked;
+                        fila.remove();
+                        Array.from(contenedor.querySelectorAll('.fila-opcion')).forEach(function (f, i) {
+                            const r = f.querySelector('input[type="radio"]');
+                            r.value = String(i);
+                            const inp = f.querySelector('.input-opcion');
+                            inp.placeholder = 'Opción ' + (i + 1);
+                        });
+                        if (eraCorrecta) {
+                            const primero = contenedor.querySelector('input[type="radio"]');
+                            if (primero) primero.checked = true;
+                        }
+                        actualizarEstado();
+                        mostrarError('');
+                    });
+
+                    fila.appendChild(labelRadio);
+                    fila.appendChild(input);
+                    fila.appendChild(btnQuitar);
+                    contenedor.appendChild(fila);
+                    actualizarEstado();
+                }
+
+                function setOpciones(opciones, correcta) {
+                    contenedor.innerHTML = '';
+                    const lista = Array.isArray(opciones) && opciones.length ? opciones : ['', ''];
+                    lista.slice(0, max).forEach(function (op, i) {
+                        const texto = String(op == null ? '' : op);
+                        agregarOpcion(texto, texto !== '' && texto === correcta ? true : (correcta == null && i === 0));
+                    });
+                    const marcada = contenedor.querySelector('input[type="radio"]:checked');
+                    if (!marcada) {
+                        const radios = Array.from(contenedor.querySelectorAll('input[type="radio"]'));
+                        let encontrado = false;
+                        radios.forEach(function (r) {
+                            const inp = r.closest('.fila-opcion').querySelector('.input-opcion');
+                            if (!encontrado && correcta && inp.value === correcta) { r.checked = true; encontrado = true; }
+                        });
+                        if (!encontrado && radios[0]) radios[0].checked = true;
+                    }
+                    actualizarEstado();
+                }
+
+                function obtenerDatos(preguntaTexto) {
+                    const pregunta = (preguntaTexto || '').trim();
+                    const filas = Array.from(contenedor.querySelectorAll('.fila-opcion'));
+                    const opciones = [];
+                    let respuesta = '';
+                    for (let i = 0; i < filas.length; i++) {
+                        const texto = (filas[i].querySelector('.input-opcion').value || '').trim();
+                        const marcada = filas[i].querySelector('input[type="radio"]').checked;
+                        if (!texto) {
+                            return { error: 'Completa todas las opciones de respuesta o elimina las que no uses.' };
+                        }
+                        opciones.push(texto);
+                        if (marcada) respuesta = texto;
+                    }
+                    if (!pregunta) return { error: 'Escribe la pregunta de la actividad.' };
+                    if (opciones.length < min) return { error: 'Debes agregar mínimo 2 opciones de respuesta.' };
+                    if (opciones.length > max) return { error: 'Puedes agregar máximo 5 opciones de respuesta.' };
+                    const unicas = new Set(opciones.map(function (o) { return o.toLowerCase(); }));
+                    if (unicas.size !== opciones.length) return { error: 'Las opciones no pueden repetirse.' };
+                    if (!respuesta) return { error: 'Marca cuál es la respuesta correcta.' };
+                    if (opciones.indexOf(respuesta) === -1) return { error: 'La respuesta correcta debe coincidir con una opción.' };
+                    return {
+                        valor: JSON.stringify([{ pregunta: pregunta, opciones: opciones, respuesta: respuesta }])
+                    };
+                }
+
+                btnAgregar.addEventListener('click', function () { agregarOpcion('', false); });
+
+                return { agregarOpcion: agregarOpcion, setOpciones: setOpciones, obtenerDatos: obtenerDatos, mostrarError: mostrarError };
+            }
+
+            const builderCrear = crearConstructorOpciones({
+                contenedorId: 'opciones-crear',
+                btnAgregarId: 'btn-agregar-opcion-crear',
+                contadorId: 'contador-opciones-crear',
+                errorId: 'error-opciones-crear',
+                radioName: 'correcta_crear'
+            });
+
+            const builderEditar = crearConstructorOpciones({
+                contenedorId: 'opciones-editar',
+                btnAgregarId: 'btn-agregar-opcion-editar',
+                contadorId: 'contador-opciones-editar',
+                errorId: 'error-opciones-editar',
+                radioName: 'correcta_editar'
+            });
+
+            function precargarCrearDesdeHidden() {
+                const hidden = document.getElementById('preguntas_json');
+                const preguntaInput = document.getElementById('pregunta_crear');
+                let datos = null;
+                try { datos = JSON.parse(hidden.value || '[]'); } catch (e) { datos = null; }
+                if (Array.isArray(datos) && datos.length > 0 && typeof datos[0] === 'object' && datos[0]) {
+                    const q = datos[0];
+                    preguntaInput.value = q.pregunta || '';
+                    const correcta = q.respuesta || q.correcta || '';
+                    builderCrear.setOpciones(Array.isArray(q.opciones) ? q.opciones : ['', ''], correcta);
+                } else {
+                    preguntaInput.value = '';
+                    builderCrear.setOpciones(['', ''], null);
+                }
+            }
+
+            precargarCrearDesdeHidden();
+
+            // Crear: validar y serializar
+            document.getElementById('form-crear-actividad').addEventListener('submit', function (e) {
+                if (!moduloCrear.value) {
+                    e.preventDefault();
+                    moduloCrear.focus();
+                    return;
+                }
+                if (!nivelCrear.value || nivelCrear.disabled) {
+                    e.preventDefault();
+                    nivelCrear.focus();
+                    builderCrear.mostrarError('Selecciona un nivel válido para el módulo elegido.');
+                    return;
+                }
+                const pregunta = document.getElementById('pregunta_crear').value;
+                const res = builderCrear.obtenerDatos(pregunta);
+                if (res.error) {
+                    e.preventDefault();
+                    builderCrear.mostrarError(res.error);
+                    return;
+                }
+                builderCrear.mostrarError('');
+                document.getElementById('preguntas_json').value = res.valor;
+            });
+
+            // Editar: modal
+            const modal = document.getElementById('modal-actividad');
+            const formEditar = document.getElementById('form-editar-actividad');
+            document.querySelectorAll('.btn-editar-actividad').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    formEditar.action = '/admin/actividades/' + btn.dataset.id + '/editar';
+                    document.getElementById('edit_modulo_id').value = btn.dataset.moduloId || '';
+                    poblarNiveles(nivelEditar, ayudaNivelEditar, btn.dataset.moduloId || '', btn.dataset.nivel || '');
+                    document.getElementById('edit_titulo').value = btn.dataset.titulo || '';
+                    document.getElementById('edit_instruccion').value = btn.dataset.instruccion || '';
+
+                    let preguntas = [];
+                    try { preguntas = JSON.parse(btn.dataset.preguntas || '[]'); } catch (err) { preguntas = []; }
+                    const q = (Array.isArray(preguntas) && preguntas.length > 0 && typeof preguntas[0] === 'object') ? preguntas[0] : {};
+                    document.getElementById('edit_pregunta').value = q.pregunta || '';
+                    const correcta = q.respuesta || q.correcta || '';
+                    const opciones = Array.isArray(q.opciones) && q.opciones.length ? q.opciones : ['', ''];
+                    builderEditar.setOpciones(opciones, correcta);
+                    builderEditar.mostrarError('');
+                    modal.hidden = false;
+                });
+            });
+
+            formEditar.addEventListener('submit', function (e) {
+                if (!moduloEditar.value) {
+                    e.preventDefault();
+                    moduloEditar.focus();
+                    return;
+                }
+                if (!nivelEditar.value || nivelEditar.disabled) {
+                    e.preventDefault();
+                    nivelEditar.focus();
+                    builderEditar.mostrarError('Selecciona un nivel válido para el módulo elegido.');
+                    return;
+                }
+                const pregunta = document.getElementById('edit_pregunta').value;
+                const res = builderEditar.obtenerDatos(pregunta);
+                if (res.error) {
+                    e.preventDefault();
+                    builderEditar.mostrarError(res.error);
+                    return;
+                }
+                builderEditar.mostrarError('');
+                document.getElementById('edit_preguntas').value = res.valor;
+            });
+
+            document.getElementById('btn-cerrar-modal-actividad').addEventListener('click', function () { modal.hidden = true; });
+            modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
+        })();
     </script>
 </body>
 </html>
