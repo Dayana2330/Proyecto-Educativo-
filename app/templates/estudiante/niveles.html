@@ -6,8 +6,17 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/inicio.css') }}">
 <style>
   .contenedor-niveles { max-width: 1000px; margin: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 1.2rem; }
-  .contenedor-niveles .encabezado-inicio { gap: 0.5rem; }
+  .contenedor-niveles .encabezado-inicio { gap: 0.5rem; width: 100%; position: relative; }
   .contenedor-niveles .pildora-titulo { padding: 0.5rem 1.8rem; }
+  .niveles-header-right { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 1rem; }
+  .score-pill { display: inline-flex; align-items: center; gap: 0.8rem; background: #23344C; border: 3px solid #52657f; border-radius: 999px; padding: 0.55rem 1.3rem 0.55rem 0.8rem; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.04); }
+  .score-star { width: 42px; height: 42px; }
+  .score-num { font-size: calc(2.2rem * var(--factor-escala)); font-weight: 900; color: #fff; }
+  .avatar { width: 92px; height: 92px; border-radius: 50%; background: #FFD9B8; border: 5px solid #E8EDF5; overflow: hidden; box-shadow: 0 6px 10px rgba(0,0,0,0.25); }
+  .avatar svg { width: 100%; height: 100%; display: block; }
+  @media (max-width: 900px) {
+    .niveles-header-right { position: static; justify-content: center; margin-bottom: 0.5rem; }
+  }
   .contenedor-niveles #titulo-niveles { font-size: calc(2rem * var(--factor-escala)); }
   .contenedor-niveles .subtitulo-inicio { font-size: calc(1.5rem * var(--factor-escala)); }
   .grid-niveles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1.2rem; width: 100%; }
@@ -21,7 +30,6 @@
   .porcentaje-nivel { font-size: calc(1rem * var(--factor-escala)); font-weight: 800; color: #FFFFFF; }
   .estrellas-nivel { font-size: calc(1rem * var(--factor-escala)); letter-spacing: 0.06rem; color: #F8C300; }
   .medalla-nivel { font-size: calc(0.85rem * var(--factor-escala)); font-weight: 800; color: #F7F0D9; }
-  .recompensas-niveles { display: inline; font-size: inherit; font-weight: 800; color: #F8C300; }
   .tarjeta-nivel[aria-disabled="true"] { background: #4A4A4A; color: #FFFFFF; cursor: not-allowed; }
   .tarjeta-nivel[aria-disabled="true"]:hover,
   .tarjeta-nivel[aria-disabled="true"]:focus-visible { transform: none; box-shadow: none; background: #4A4A4A; }
@@ -34,13 +42,32 @@
 
 {% block content %}
 <section class="contenedor-niveles" aria-labelledby="titulo-niveles"
-         data-descripcion-pantalla="Estás en la pantalla de niveles del módulo {{ modulo.nombre }}. Llevas {{ total_estrellas|default(0) }} estrellas coleccionadas. En el centro puedes elegir un nivel con el botón o diciendo su número, por ejemplo nivel 1. Al elegir un nivel verás primero su video y después irás directo a las preguntas. Cada nivel puede tener varias actividades y las resolverás en orden. En cada tarjeta verás el porcentaje obtenido, las estrellas y la medalla cuando ya haya un intento. Más abajo está el botón Volver a mis módulos. En la parte inferior está la barra de accesibilidad con Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
+         data-descripcion-pantalla="Estás en la pantalla de niveles del módulo {{ modulo.nombre }}. En la parte superior derecha están tu personaje y el contador con {{ total_estrellas|default(0) }} estrellas coleccionadas. En el centro puedes elegir un nivel con el botón o diciendo su número, por ejemplo nivel 1. Al elegir un nivel verás primero su video y después irás directo a las preguntas. Cada nivel puede tener varias actividades y las resolverás en orden. En cada tarjeta verás el porcentaje obtenido, las estrellas y la medalla cuando ya haya un intento. Más abajo está el botón Volver a mis módulos. En la parte inferior está la barra de accesibilidad con Volumen, Velocidad de voz, Tamaño del texto y Comandos de voz.">
   <header class="encabezado-inicio">
+    <div class="niveles-header-right">
+      <div class="score-pill" aria-label="Estrellas: {{ total_estrellas|default(0) }}" data-descripcion="Tienes {{ total_estrellas|default(0) }} estrellas coleccionadas en este módulo.">
+        <svg class="score-star" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F8C300" stroke="#D39A1E" stroke-width="1" d="M12 2l2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 16.9 6.2 19.87l1.1-6.47L2.6 8.82l6.5-.94z"/></svg>
+        <span class="score-num">{{ total_estrellas|default(0) }}</span>
+      </div>
+      <div class="avatar" aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="50" fill="#DCECF8"/>
+          <circle cx="50" cy="42" r="18" fill="#F2C9A5"/>
+          <path d="M28 40 C28 20, 72 20, 72 40 C66 34, 58 38, 50 30 C42 38, 34 34, 28 40 Z" fill="#7A4A2E"/>
+          <circle cx="43" cy="44" r="2.5" fill="#333"/><circle cx="57" cy="44" r="2.5" fill="#333"/>
+          <path d="M45 52 Q50 56 55 52" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round"/>
+          <path d="M20 100 C20 72, 80 72, 80 100 Z" fill="#4A86C5"/>
+          <path d="M42 70 L50 82 L58 70 Z" fill="#F8C300"/>
+          <ellipse cx="50" cy="26" rx="24" ry="8" fill="#C98A4A"/>
+          <rect x="34" y="12" width="32" height="16" rx="4" fill="#D89A5A"/>
+        </svg>
+      </div>
+    </div>
     <div class="pildora-titulo" data-descripcion="Niveles del módulo {{ modulo.nombre }}.">
       <h1 id="titulo-niveles">Niveles de {{ modulo.nombre }}</h1>
     </div>
-    <p class="subtitulo-inicio" data-descripcion="Elige un nivel para ver su video y luego sus actividades. Llevas {{ total_estrellas|default(0) }} estrellas coleccionadas en este módulo.">
-      Elige un nivel <span class="recompensas-niveles">· <span aria-hidden="true">★</span> {{ total_estrellas|default(0) }} estrellas</span>
+    <p class="subtitulo-inicio" data-descripcion="Elige un nivel para ver su video y luego sus actividades.">
+      Elige un nivel
     </p>
   </header>
 

@@ -87,6 +87,20 @@
 
 {% block extra_js %}
 <script>
+  function emitirAplausos() {
+    try {
+      const volumenBase = typeof ConfigAudio === 'undefined' ? 0.5 : Number(ConfigAudio.volumen);
+      const volumen = Number.isFinite(volumenBase) ? Math.max(0, Math.min(1, volumenBase)) : 0.5;
+      if (volumen === 0) return;
+      const audio = new Audio("{{ url_for('static', filename='audio/aplausos-2.mp3') }}");
+      audio.volume = volumen;
+      const promesa = audio.play();
+      if (promesa && typeof promesa.catch === 'function') promesa.catch(() => {});
+    } catch (_error) {
+      // Si el navegador bloquea el audio, se mantiene la narracion y la animacion.
+    }
+  }
+
   function emitirCampanaEstrellas(cantidad) {
     if (!cantidad) return;
     try {
@@ -134,7 +148,8 @@
     const textoResultado = `Resultado. Sacaste {{ correctas }} de {{ total }} respuestas correctas. Tu porcentaje es {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }}.{% else %}Todavía no ganas estrellas. Prueba otra vez para coleccionarlas.{% endif %} {% if aprobado %}Aprobaste.{% else %}Aún no aprobaste. Puedes intentarlo otra vez.{% endif %}`;
 
     setTimeout(() => {
-      hablar(textoResultado, true, () => emitirCampanaEstrellas(cantidadEstrellas), {
+      emitirAplausos();
+      hablar(`¡Felicidades! ${textoResultado}`, true, () => emitirCampanaEstrellas(cantidadEstrellas), {
         velocidad: Math.min(ConfigAudio.velocidad, 0.85),
         bloquearNavegacion: true,
       });

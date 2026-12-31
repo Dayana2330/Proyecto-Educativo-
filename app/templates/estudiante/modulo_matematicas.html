@@ -100,11 +100,11 @@
 
 {% block content %}
 <section class="math-screen" aria-labelledby="titulo-matematicas"
-  data-descripcion-pantalla="Estás en el módulo de Matemáticas. En la parte superior está el botón Atr?s para volver a los módulos, el título Matemáticas y tus puntos. En el centro hay tres islas con los niveles Básico, Intermedio y Avanzado. Cada isla tiene un botón para entrar al nivel. Los niveles bloqueados se abren cuando apruebas el nivel anterior. Abajo están los controles de accesibilidad: volumen, velocidad de voz, tamaño de texto y comandos de voz.">
+  data-descripcion-pantalla="Estás en el módulo de Matemáticas. En la parte superior está el botón Atras para volver a los módulos, el título Matemáticas y tu contador con {{ total_estrellas|default(0) }} estrellas coleccionadas, junto a tu personaje. En el centro hay tres islas con los niveles Basico, Intermedio y Avanzado. Cada isla tiene un botón para entrar al nivel. Los niveles bloqueados se abren cuando apruebas el nivel anterior. Abajo están los controles de accesibilidad: volumen, velocidad de voz, tamaño de texto y comandos de voz.">
   <header class="math-header">
     <div class="math-left">
-      <a class="btn-atras" href="{{ url_for('estudiante.panel') }}" data-descripcion="Atr?s. Volver a la pantalla de módulos.">
-        <span class="flecha-atras" aria-hidden="true"></span><span>Atr?s</span>
+      <a class="btn-atras" href="{{ url_for('estudiante.panel') }}" data-descripcion="Atras. Volver a la pantalla de módulos.">
+        <span class="flecha-atras" aria-hidden="true"></span><span>Atras</span>
       </a>
       <svg class="mascota-peek" viewBox="0 0 80 80" aria-hidden="true">
         <circle cx="40" cy="45" r="28" fill="#F4C542" stroke="#D39A1E" stroke-width="3"/>
@@ -133,9 +133,9 @@
       </div>
     </div>
     <div class="math-right">
-      <div class="score-pill" aria-label="Puntos: {{ puntos }}" data-descripcion="Tienes {{ puntos }} puntos.">
+      <div class="score-pill" aria-label="Estrellas: {{ total_estrellas|default(0) }}" data-descripcion="Tienes {{ total_estrellas|default(0) }} estrellas coleccionadas en este módulo.">
         <svg class="score-star" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F8C300" stroke="#D39A1E" stroke-width="1" d="M12 2l2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 16.9 6.2 19.87l1.1-6.47L2.6 8.82l6.5-.94z"/></svg>
-        <span class="score-num">{{ puntos }}</span>
+        <span class="score-num">{{ total_estrellas|default(0) }}</span>
       </div>
       <div class="avatar" aria-hidden="true">
         <svg viewBox="0 0 100 100">
@@ -167,7 +167,7 @@
 
   <div class="islands-grid">
     <article class="island-card" aria-label="Nivel 1 Básico. Números del 1 al 10 y nociones de cantidad.">
-      <div class="banner green">B?SICO</div>
+      <div class="banner green">BASICO</div>
       <div class="island-top green">
         <p class="level-subtitle">Números del 1 al 10<br>y nociones de cantidad</p>
         <div class="numeros-grid" aria-label="Números del 1 al 10">
@@ -175,15 +175,15 @@
           <span class="num-badge c6">6</span><span class="num-badge c7">7</span><span class="num-badge c8">8</span><span class="num-badge c9">9</span><span class="num-badge c10">10</span>
         </div>
         <div class="conteo-row" aria-label="Ejemplos de cantidades">
-          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true">??????</div><div class="conteo-num">3</div></div>
-          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true">???</div><div class="conteo-num">3</div></div>
-          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true" style="color:#A259E6; font-size:0.9rem;">???<br>???</div><div class="conteo-num">6</div></div>
-          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true">????</div><div class="conteo-num">2</div></div>
+          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true">&#9679; &#9679; &#9679;</div><div class="conteo-num">3</div></div>
+          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true">&#9650; &#9650; &#9650;</div><div class="conteo-num">3</div></div>
+          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true" style="color:#A259E6; font-size:0.9rem;">&#9670; &#9670; &#9670;<br>&#9670; &#9670; &#9670;</div><div class="conteo-num">6</div></div>
+          <div class="conteo-item"><div class="conteo-objetos" aria-hidden="true">&#9632; &#9632;</div><div class="conteo-num">2</div></div>
         </div>
-        <span style="position:absolute;left:10px;bottom:10px;font-size:2.4rem;" aria-hidden="true">??</span>
-        <span style="position:absolute;left:55px;bottom:28px;font-size:1.3rem;" aria-hidden="true">??</span>
-        <span style="position:absolute;right:12px;bottom:10px;font-size:2.4rem;" aria-hidden="true">??</span>
-        <span style="position:absolute;right:60px;bottom:26px;font-size:1.2rem;" aria-hidden="true">??</span>
+        <span style="position:absolute;left:10px;bottom:10px;font-size:2.4rem;" aria-hidden="true">&#10022;</span>
+        <span style="position:absolute;left:55px;bottom:28px;font-size:1.3rem;" aria-hidden="true">&#9679;</span>
+        <span style="position:absolute;right:12px;bottom:10px;font-size:2.4rem;" aria-hidden="true">&#10022;</span>
+        <span style="position:absolute;right:60px;bottom:26px;font-size:1.2rem;" aria-hidden="true">&#9670;</span>
       </div>
       <div class="island-ground">
         <div class="island-footer">
@@ -192,14 +192,14 @@
           </div>
           <div class="footer-center">
             {% if n1.total > 0 and n1.desbloqueado %}
-              <a class="btn-nivel green" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=modulo.id, nivel=1) }}" data-descripcion="Empezar nivel 1 básico. Números del 1 al 10 y nociones de cantidad.">¡Empezar! Nivel 1</a>
+              <a class="btn-nivel green" href="{{ url_for('estudiante.ver_leccion', modulo_id=modulo.id, nivel=1) }}" data-descripcion="Empezar nivel 1 básico. Números del 1 al 10 y nociones de cantidad.">¡Empezar! Nivel 1</a>
             {% elif n1.total == 0 %}
               <span class="btn-nivel green disabled" aria-disabled="true" data-descripcion="Nivel básico. Aún no hay actividades disponibles.">¡Empezar! Nivel 1</span>
             {% else %}
               <span class="btn-nivel gray disabled" aria-disabled="true">Bloqueado</span>
             {% endif %}
             <div class="estrellas" aria-label="{{ n1.estrellas }} de 3 estrellas">
-              {% for i in range(1, 4) %}<span class="estrella {{ 'on' if i <= n1.estrellas else 'off' }}" aria-hidden="true">?</span>{% endfor %}
+              {% for i in range(1, 4) %}<span class="estrella {{ 'on' if i <= n1.estrellas else 'off' }}" aria-hidden="true">&#9733;</span>{% endfor %}
             </div>
           </div>
           <div class="footer-side medalla-mini" aria-hidden="true">
@@ -212,7 +212,7 @@
     <article class="island-card" aria-label="Nivel 2 Intermedio. Números 10 a 100, mayor que y menor que.">
       <div class="banner orange">INTERMEDIO</div>
       <div class="island-top orange">
-        <p class="level-subtitle">Números 10?100,<br>mayor que y menor que</p>
+        <p class="level-subtitle">Números 10-100,<br>mayor que y menor que</p>
         <div class="comparacion-box">
           <div class="comparacion-principal" aria-label="25 es menor que 80">
             <span>25</span>
@@ -224,8 +224,8 @@
             <span class="tarjeta-num">10</span><span class="tarjeta-num">50</span><span class="tarjeta-num">100</span>
           </div>
         </div>
-        <span style="position:absolute;left:12px;top:45px;font-size:3rem;" aria-hidden="true">???</span>
-        <span style="position:absolute;right:18px;top:38px;font-size:2.6rem;" aria-hidden="true">??</span>
+        <span style="position:absolute;left:12px;top:45px;font-size:3rem;" aria-hidden="true">&#10022; &#9679;</span>
+        <span style="position:absolute;right:18px;top:38px;font-size:2.6rem;" aria-hidden="true">&#9733;</span>
       </div>
       <div class="island-ground">
         <div class="island-footer">
@@ -234,14 +234,14 @@
           </div>
           <div class="footer-center">
             {% if n2.total > 0 and n2.desbloqueado %}
-              <a class="btn-nivel yellow" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=modulo.id, nivel=2) }}" data-descripcion="Jugar nivel 2 intermedio. Números del 10 al 100, mayor que y menor que.">¡Jugar!</a>
+              <a class="btn-nivel yellow" href="{{ url_for('estudiante.ver_leccion', modulo_id=modulo.id, nivel=2) }}" data-descripcion="Jugar nivel 2 intermedio. Números del 10 al 100, mayor que y menor que.">¡Jugar!</a>
             {% elif n2.total == 0 %}
-              <span class="btn-nivel yellow disabled" aria-disabled="true" data-descripcion="Nivel intermedio. Aún no hay actividades disponibles.">?Jugar!</span>
+              <span class="btn-nivel yellow disabled" aria-disabled="true" data-descripcion="Nivel intermedio. Aún no hay actividades disponibles.">!Jugar!</span>
             {% else %}
               <span class="btn-nivel gray disabled" aria-disabled="true" data-descripcion="Nivel intermedio bloqueado. Completa el nivel básico para desbloquearlo.">Bloqueado</span>
             {% endif %}
             <div class="estrellas" aria-label="{{ n2.estrellas }} de 3 estrellas">
-              {% for i in range(1, 4) %}<span class="estrella {{ 'on' if i <= n2.estrellas else 'off' }}" aria-hidden="true">?</span>{% endfor %}
+              {% for i in range(1, 4) %}<span class="estrella {{ 'on' if i <= n2.estrellas else 'off' }}" aria-hidden="true">&#9733;</span>{% endfor %}
             </div>
           </div>
           <div class="footer-side" aria-hidden="true">
@@ -255,10 +255,10 @@
       </div>
     </article>
 
-    <article class="island-card" aria-label="Nivel 3 Avanzado. Sumas y restas de un d?gito.">
+    <article class="island-card" aria-label="Nivel 3 Avanzado. Sumas y restas de un digito.">
       <div class="banner purple">AVANZADO</div>
       <div class="island-top purple">
-        <p class="level-subtitle">Sumas y restas<br>de un d?gito</p>
+        <p class="level-subtitle">Sumas y restas<br>de un digito</p>
         <div class="operaciones-box">
           <div class="operacion" aria-label="3 más 4 igual a 7">
             <span style="color:#FFB36B;">3</span>
@@ -266,28 +266,28 @@
             <span style="color:#FFB36B;">4</span><span class="op-eq">=</span><span style="color:#FFB36B;">7</span>
           </div>
           <div class="operacion" aria-label="8 menos 2 igual a 6">
-            <span style="color:#9FD7FF;">8</span><span class="op-sign minus" style="font-size:3.2rem; line-height:1;">?</span><span style="color:#FF8FB3;">2</span><span class="op-eq">=</span><span style="color:#C7A6FF;">6</span>
+            <span style="color:#9FD7FF;">8</span><span class="op-sign minus" style="font-size:3.2rem; line-height:1;">-</span><span style="color:#FF8FB3;">2</span><span class="op-eq">=</span><span style="color:#C7A6FF;">6</span>
           </div>
           <svg class="trofeo" viewBox="0 0 90 90" aria-hidden="true"><path d="M20 18 H70 V30 C70 50 58 62 45 66 C32 62 20 50 20 30 Z" fill="#F8C300" stroke="#D89A00" stroke-width="3"/><path d="M20 24 H12 C10 24 8 26 8 30 V34 C8 42 14 48 24 48" fill="none" stroke="#D89A00" stroke-width="3"/><path d="M70 24 H78 C80 24 82 26 82 30 V34 C82 42 76 48 66 48" fill="none" stroke="#D89A00" stroke-width="3"/><rect x="38" y="64" width="14" height="8" fill="#D89A00"/><rect x="28" y="72" width="34" height="8" rx="3" fill="#F8C300" stroke="#D89A00" stroke-width="2"/><path fill="#FFF3A6" d="M45 30l3 6 6 .8-4.4 4.2 1.1 6-5.7-3.2-5.7 3.2 1.1-6L36 36.8l6-.8z"/></svg>
         </div>
-        <span style="position:absolute;left:18px;top:28px;font-size:1.8rem;" aria-hidden="true">??</span>
-        <span style="position:absolute;right:22px;top:22px;font-size:1.4rem;" aria-hidden="true">?</span>
-        <span style="position:absolute;right:60px;top:70px;font-size:2.2rem;" aria-hidden="true">??</span>
-        <span style="position:absolute;right:16px;bottom:70px;font-size:2.4rem;" aria-hidden="true">??</span>
+        <span style="position:absolute;left:18px;top:28px;font-size:1.8rem;" aria-hidden="true">&#10022;</span>
+        <span style="position:absolute;right:22px;top:22px;font-size:1.4rem;" aria-hidden="true">&#9733;</span>
+        <span style="position:absolute;right:60px;top:70px;font-size:2.2rem;" aria-hidden="true">&#9733;</span>
+        <span style="position:absolute;right:16px;bottom:70px;font-size:2.4rem;" aria-hidden="true">&#9670;</span>
       </div>
       <div class="island-ground purple-ground">
         <div class="island-footer">
           <div class="footer-side" aria-hidden="true"></div>
           <div class="footer-center">
             {% if n3.total > 0 and n3.desbloqueado %}
-              <a class="btn-nivel yellow" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=modulo.id, nivel=3) }}" data-descripcion="Desafío avanzado. Sumas y restas de un dígito.">Desafío</a>
+              <a class="btn-nivel yellow" href="{{ url_for('estudiante.ver_leccion', modulo_id=modulo.id, nivel=3) }}" data-descripcion="Desafío avanzado. Sumas y restas de un dígito.">Desafío</a>
             {% elif n3.total == 0 %}
-              <span class="btn-nivel gray disabled" aria-disabled="true" data-descripcion="Nivel avanzado. Aún no hay actividades disponibles.">Desaf?o</span>
+              <span class="btn-nivel gray disabled" aria-disabled="true" data-descripcion="Nivel avanzado. Aún no hay actividades disponibles.">Desafio</span>
             {% else %}
-              <span class="btn-nivel gray disabled" aria-disabled="true" data-descripcion="Nivel avanzado bloqueado. Completa el nivel intermedio para desbloquearlo.">Desaf?o</span>
+              <span class="btn-nivel gray disabled" aria-disabled="true" data-descripcion="Nivel avanzado bloqueado. Completa el nivel intermedio para desbloquearlo.">Desafio</span>
             {% endif %}
             <div class="estrellas" aria-label="{{ n3.estrellas }} de 3 estrellas">
-              {% for i in range(1, 4) %}<span class="estrella {{ 'on' if i <= n3.estrellas else 'off' }}" aria-hidden="true">?</span>{% endfor %}
+              {% for i in range(1, 4) %}<span class="estrella {{ 'on' if i <= n3.estrellas else 'off' }}" aria-hidden="true">&#9733;</span>{% endfor %}
             </div>
           </div>
           <div class="footer-side" aria-hidden="true">

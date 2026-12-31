@@ -26,10 +26,16 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app import create_app
 from app.extensions import db
-from app.models import Actividad, Administrador, Estudiante, Modulo
+from app.models import Actividad, Administrador, Estudiante, Modulo, Nivel
 
 CORREO_ADMIN = "admin@aprendejugando.edu.co"
 PASSWORD_ADMIN = "Admin1234*"
+
+NOMBRES_BASE_NIVELES = {1: "Basico", 2: "Intermedio", 3: "Avanzado"}
+VIDEOS_BASE_NIVELES = {
+    "Español": {1: "vocales.mp4", 2: "vocales.mp4", 3: "vocales.mp4"},
+    "Matemáticas": {1: "numeros.mp4", 2: "numeros.mp4", 3: "numeros.mp4"},
+}
 
 
 def crear_administrador() -> Administrador:
@@ -377,9 +383,31 @@ def crear_actividades(modulos: dict[str, Modulo]) -> None:
         completar_preguntas_ejemplo(actividad, item["preguntas"])
 
 
+def crear_niveles(modulos: dict[str, Modulo]) -> None:
+    """Asegura los niveles base con su video de lección sin sobrescribir los del administrador."""
+    for nombre_modulo, videos_nivel in VIDEOS_BASE_NIVELES.items():
+        modulo = modulos.get(nombre_modulo)
+        if not modulo:
+            continue
+        for numero, video_base in videos_nivel.items():
+            nivel = Nivel.query.filter_by(modulo_id=modulo.id, numero=numero).first()
+            if nivel is None:
+                db.session.add(
+                    Nivel(
+                        modulo_id=modulo.id,
+                        numero=numero,
+                        nombre=NOMBRES_BASE_NIVELES.get(numero, f"Nivel {numero}"),
+                        video_leccion=video_base,
+                    )
+                )
+            elif not (nivel.video_leccion or "").strip():
+                nivel.video_leccion = video_base
+
+
 def cargar_datos() -> None:
     crear_administrador()
     modulos = crear_modulos()
+    crear_niveles(modulos)
     crear_estudiantes()
     crear_actividades(modulos)
     normalizar_preguntas_vocales()

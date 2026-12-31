@@ -737,9 +737,9 @@ def editar_actividad(actividad_id):
 
 
 NIVELES_BASE = {
-    1: {'nombre': 'B?sico', 'color': '#2f8e36', 'descripcion': 'Nivel inicial: conceptos base y primeros ejercicios.'},
+    1: {'nombre': 'Basico', 'color': '#2f8e36', 'descripcion': 'Nivel inicial: conceptos base y primeros ejercicios.'},
     2: {'nombre': 'Intermedio', 'color': '#e46b11', 'descripcion': 'Nivel medio: refuerzo y mayor dificultad.'},
-    3: {'nombre': 'Avanzado', 'color': '#5d34a8', 'descripcion': 'Nivel final: retos y aplicaci?n de lo aprendido.'},
+    3: {'nombre': 'Avanzado', 'color': '#5d34a8', 'descripcion': 'Nivel final: retos y aplicacion de lo aprendido.'},
 }
 
 def _asegurar_niveles_modulo(modulo_id: int):

@@ -218,18 +218,12 @@ def ver_niveles(modulo_id: int):
                 "estrellas": resumen["estrellas"],
             }
 
-        puntos = 0
-        for item in items:
-            if item["mejor"]:
-                puntos += int(item["mejor"].respuestas_correctas or 0) * 10
-
         return render_template(
             "estudiante/modulo_matematicas.html",
             modulo=modulo,
             actividades=items,
             niveles=niveles,
             resumen_niveles=resumen_niveles,
-            puntos=puntos,
             total_estrellas=total_estrellas,
         )
 
@@ -253,11 +247,12 @@ def ver_leccion(modulo_id: int):
     if nivel not in niveles:
         nivel = niveles[0] if niveles else None
 
-    # Video por nivel (no por módulo)
+    # Video por nivel (no por módulo): siempre se muestra primero la lección,
+    # con el botón para pasar a las actividades; si aún no hay video configurado,
+    # la pantalla lo indica sin saltarse este paso.
     nivel_obj = Nivel.query.filter_by(modulo_id=modulo.id, numero=nivel).first() if nivel is not None else None
     video_fuente = ((nivel_obj.video_leccion if nivel_obj else None) or "").strip()
-    if not video_fuente:
-        return redirect(url_for("estudiante.iniciar_actividades", modulo_id=modulo.id, nivel=nivel))
+    sin_video = not video_fuente
 
     video = video_fuente
     es_youtube = ("youtube.com" in video) or ("youtu.be" in video)
@@ -301,6 +296,7 @@ def ver_leccion(modulo_id: int):
         video_embed_url=embed_url,
         es_youtube=es_youtube,
         video_titulo=video_titulo,
+        sin_video=sin_video,
         nivel=nivel,
         actividad_id=actividad.id if actividad else None,
     )
