@@ -42,9 +42,10 @@ class Config:
     # RF06: umbral de aprobacion para desbloqueo de niveles.
     UMBRAL_APROBACION = int(os.getenv("UMBRAL_APROBACION", "80"))
 
-    # RF12: se completa en el Paso 8. La clave solo vive en el servidor.
+    # RF12: pistas con IA. La clave solo vive en el servidor.
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
     GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "10"))
+    GEMINI_MODELO = os.getenv("GEMINI_MODELO", "gemini-3.5-flash-lite")
 
     # Voz TTS local (una sola voz para todo el sistema, sin depender de internet).
     TTS_MODEL = os.getenv("TTS_MODEL", "instance/tts/es_ES-sharvard-medium.onnx")

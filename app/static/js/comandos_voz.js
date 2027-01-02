@@ -334,10 +334,12 @@ function procesarComandoVoz(comando, textoOriginal) {
 
   // Pantalla de actividad: escuchar, pistas, progreso, responder y avanzar.
   if (document.getElementById("contenedor-opciones")) {
-    if (comando.includes("pista")) {
+    if (comando.includes("pista") || comando === "ayudame" || comando.includes("ayudame")) {
       const botonPista = document.getElementById("btn-pista");
-      if (botonPista && !botonPista.hidden) {
+      if (botonPista && !botonPista.hidden && !botonPista.disabled) {
         botonPista.click();
+      } else if (botonPista && !botonPista.hidden) {
+        hablarEnActividad("Ya escuchaste las tres pistas de esta pregunta. Puedes intentar responder.");
       } else {
         hablarEnActividad("Esta pregunta no tiene pista. Puedes decir escuchar pregunta.");
       }
@@ -433,7 +435,7 @@ function procesarComandoVoz(comando, textoOriginal) {
     } else if (document.querySelector(".tarjeta-nivel")) {
       hablar("Puedes decir nivel 1, nivel uno, o el nombre del nivel para abrir directamente el primer paso de su ruta. Tambien puedes decir describir pantalla, volver a mis modulos, o cerrar sesion.");
     } else if (document.getElementById("contenedor-opciones")) {
-      hablarEnActividad("Puedes decir escuchar pregunta, escuchar pista, el nombre de una opcion, siguiente o progreso. Para continuar di siguiente; luego di si para continuar o enviar, o no, revisar. Tambien puedes decir volver y describir pantalla.");
+      hablarEnActividad("Puedes decir escuchar pregunta, escuchar pista, otra pista, ayudame, el nombre de una opcion, siguiente o progreso. Para continuar di siguiente; luego di si para continuar o enviar, o no, revisar. Tambien puedes decir volver y describir pantalla.");
     } else if (document.querySelector(".tarjeta-resultado")) {
       hablar("Puedes decir continuar, reintentar actividad, reintentar actividad final, ir al siguiente nivel, ver niveles, o volver a mis modulos. Tambien puedes decir describir pantalla.");
     } else if (window.location.pathname.startsWith("/estudiante")) {

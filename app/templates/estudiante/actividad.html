@@ -120,12 +120,17 @@
 <script>
   const preguntas = {{ preguntas|tojson }};
   const esActividadFinal = {{ 'true' if es_actividad_final else 'false' }};
+  const actividadId = {{ actividad.id }};
+  const MAX_PISTAS = 3;
   const estado = {
     indice: 0,
     correctas: 0,
     respondida: false,
     confirmando: false,
     respuestas: new Array(preguntas.length).fill(null),
+    pistasPedidas: new Array(preguntas.length).fill(0),
+    pistasMostradas: new Array(preguntas.length).fill(null).map(() => []),
+    pidiendoPista: false,
   };
 
   const totalPreguntas = preguntas.length;
@@ -220,6 +225,23 @@
     return (actual.pista || actual.audio || '').toString().trim();
   }
 
+  function actualizarBotonPista(actual) {
+    const pedidas = estado.pistasPedidas[estado.indice] || 0;
+    const disponible = Boolean(obtenerPista(actual)) && pedidas < MAX_PISTAS;
+    btnPista.hidden = !obtenerPista(actual);
+    btnPista.disabled = !disponible || estado.pidiendoPista;
+    if (pedidas >= MAX_PISTAS) {
+      btnPista.textContent = `Ya escuchaste las ${MAX_PISTAS} pistas`;
+      btnPista.setAttribute('data-descripcion', `Ya escuchaste las ${MAX_PISTAS} pistas de esta pregunta.`);
+    } else if (pedidas > 0) {
+      btnPista.textContent = `Escuchar otra pista (${pedidas + 1} de ${MAX_PISTAS})`;
+      btnPista.setAttribute('data-descripcion', `Escuchar la pista ${pedidas + 1} de ${MAX_PISTAS} para responder.`);
+    } else {
+      btnPista.textContent = 'Escuchar pista';
+      btnPista.setAttribute('data-descripcion', 'Escuchar una pista para responder.');
+    }
+  }
+
   function mostrarPregunta(indice = estado.indice, anunciar = false) {
     // Al avanzar, corta la explicación anterior antes de mostrar la nueva pregunta.
     if (anunciar && typeof detenerVozActual === 'function') detenerVozActual();
@@ -241,7 +263,7 @@
 
     textoPista.textContent = '';
     textoPista.hidden = true;
-    btnPista.hidden = !obtenerPista(actual);
+    actualizarBotonPista(actual);
 
     iconoFeedback.textContent = '';
     textoFeedback.textContent = '';
@@ -384,13 +406,55 @@
     hablarLocal(`Pregunta ${estado.indice + 1}. ${conPunto(actual.pregunta)} Ahora las opciones. ${opcionesTexto}.`);
   });
 
-  btnPista.addEventListener('click', () => {
-    const pista = obtenerPista(preguntas[estado.indice]);
-    if (!pista) return;
-    textoPista.textContent = `Pista: ${pista}`;
+  async function pedirPista() {
+    if (estado.pidiendoPista) return;
+    const indiceSolicitado = estado.indice;
+    const actual = preguntas[indiceSolicitado];
+    const nivel = (estado.pistasPedidas[indiceSolicitado] || 0) + 1;
+    const pistaBase = obtenerPista(actual);
+    if (!pistaBase || nivel > MAX_PISTAS) return;
+
+    estado.pidiendoPista = true;
+    actualizarBotonPista(actual);
+
+    let pista = pistaBase;
+    try {
+      const token = document.querySelector('#form-resultado input[name="csrf_token"]')?.value || '';
+      const respuesta = await fetch('/api/ia/pista', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+        body: JSON.stringify({
+          actividad_id: actividadId,
+          indice: indiceSolicitado,
+          nivel_pista: nivel,
+          opcion_elegida: estado.respuestas[indiceSolicitado] || null,
+          pistas_ya_vistas: estado.pistasMostradas[indiceSolicitado] || [],
+        }),
+      });
+      if (respuesta.ok) {
+        const datos = await respuesta.json();
+        if (datos && typeof datos.pista === 'string' && datos.pista.trim()) {
+          pista = datos.pista.trim();
+        }
+      }
+    } catch (_error) {
+      // Sin conexion o servicio no disponible: se usa la pista guardada.
+    }
+
+    estado.pistasPedidas[indiceSolicitado] = nivel;
+    estado.pistasMostradas[indiceSolicitado].push(pista);
+    estado.pidiendoPista = false;
+    if (indiceSolicitado !== estado.indice) {
+      actualizarBotonPista(preguntas[estado.indice]);
+      return;
+    }
+    textoPista.textContent = `Pista ${nivel} de ${MAX_PISTAS}: ${pista}`;
     textoPista.hidden = false;
-    hablarLocal(`Pista. ${pista}`);
-  });
+    actualizarBotonPista(actual);
+    hablarLocal(`Pista ${nivel} de ${MAX_PISTAS}. ${pista}`);
+  }
+
+  btnPista.addEventListener('click', pedirPista);
 
   window.actividadActiva = { estado, mostrarPregunta, confirmarResultado, revisarResultado };
   window.hablarActividad = hablarLocal;

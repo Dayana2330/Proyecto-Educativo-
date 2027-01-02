@@ -171,36 +171,56 @@ def normalizar_preguntas_vocales() -> None:
             flag_modified(actividad, "preguntas")
 
 
-PISTAS_VOCALES = {
+PISTAS_ACCESIBLES = {
     _clave_pregunta("La palabra avion con que vocal empieza?"): (
-        "Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
-        "Pista. Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+        "Di la palabra avion muy despacio y escucha el primer sonido que sale de tu boca.",
+        "Pista. Di la palabra avion muy despacio y escucha el primer sonido que sale de tu boca.",
     ),
     _clave_pregunta("La palabra avion empieza con la vocal..."): (
-        "Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
-        "Pista. Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+        "Di la palabra avion muy despacio y escucha el primer sonido que sale de tu boca.",
+        "Pista. Di la palabra avion muy despacio y escucha el primer sonido que sale de tu boca.",
     ),
     _clave_pregunta("La palabra elefante con que vocal empieza?"): (
-        "Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
-        "Pista. Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+        "Repite elefante en voz alta y presta oido al primer sonido que oigas.",
+        "Pista. Repite elefante en voz alta y presta oido al primer sonido que oigas.",
     ),
     _clave_pregunta("La palabra elefante empieza con la vocal..."): (
-        "Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
-        "Pista. Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+        "Repite elefante en voz alta y presta oido al primer sonido que oigas.",
+        "Pista. Repite elefante en voz alta y presta oido al primer sonido que oigas.",
     ),
     _clave_pregunta("La palabra isla con que vocal empieza?"): (
-        "Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
-        "Pista. Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+        "Susurra isla despacio y escucha como suena el principio de la palabra.",
+        "Pista. Susurra isla despacio y escucha como suena el principio de la palabra.",
     ),
     _clave_pregunta("La palabra isla empieza con la vocal..."): (
-        "Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
-        "Pista. Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+        "Susurra isla despacio y escucha como suena el principio de la palabra.",
+        "Pista. Susurra isla despacio y escucha como suena el principio de la palabra.",
+    ),
+    _clave_pregunta("La palabra mesa empieza con la letra M. ¿Verdadero o falso?"): (
+        "Dicta despacio la palabra mesa y escucha el primer sonido que hace tu boca.",
+        "Pista. Dicta despacio la palabra mesa y escucha el primer sonido que hace tu boca.",
+    ),
+    _clave_pregunta("Cuantos dedos hay en una mano?"): (
+        "Toca cada dedo de una mano con la otra y cuenta en voz alta.",
+        "Pista. Toca cada dedo de una mano con la otra y cuenta en voz alta.",
+    ),
+    _clave_pregunta("Cuantas patas tiene un perro?"): (
+        "Escucha la palabra perro y cuenta en voz alta las patas con las que camina.",
+        "Pista. Escucha la palabra perro y cuenta en voz alta las patas con las que camina.",
+    ),
+    _clave_pregunta("Cuantos ojos tienes?"): (
+        "Toca suavemente tu cara con los dedos y cuenta en voz alta.",
+        "Pista. Toca suavemente tu cara con los dedos y cuenta en voz alta.",
+    ),
+    _clave_pregunta("Dos mas dos es ______."): (
+        "Da dos golpecitos suaves en la mesa, haz una pausa y da otros dos. Cuenta todos en voz alta.",
+        "Pista. Da dos golpecitos suaves en la mesa, haz una pausa y da otros dos. Cuenta todos en voz alta.",
     ),
 }
 
 
-def actualizar_pistas_vocales() -> None:
-    """Sustituye las pistas que decian la respuesta por adivinanzas."""
+def actualizar_pistas_accesibles() -> None:
+    """Sustituye las pistas antiguas por pistas solo de sonido, voz y tacto."""
     for actividad in Actividad.query.all():
         preguntas = actividad.preguntas
         if not isinstance(preguntas, list):
@@ -211,9 +231,9 @@ def actualizar_pistas_vocales() -> None:
             if not isinstance(pregunta, dict):
                 continue
             clave = _clave_pregunta(str(pregunta.get("pregunta") or ""))
-            if clave not in PISTAS_VOCALES:
+            if clave not in PISTAS_ACCESIBLES:
                 continue
-            pista, audio = PISTAS_VOCALES[clave]
+            pista, audio = PISTAS_ACCESIBLES[clave]
             if pregunta.get("pista") != pista or pregunta.get("audio") != audio:
                 pregunta["pista"] = pista
                 pregunta["audio"] = audio
@@ -222,6 +242,40 @@ def actualizar_pistas_vocales() -> None:
         if cambio:
             actividad.preguntas = list(preguntas)
             flag_modified(actividad, "preguntas")
+
+
+def hacer_pistas_accesibles() -> int:
+    """Asegura que TODAS las actividades tengan pistas solo de sonido, voz y tacto.
+
+    Se aplica a las actividades ya guardadas y a cualquier actividad que se
+    cree mas adelante, sin tocar enunciados, opciones ni respuestas correctas.
+    """
+    from app.services.gemini_service import pista_accesible_para
+
+    ajustadas = 0
+    for actividad in Actividad.query.all():
+        preguntas = actividad.preguntas
+        if not isinstance(preguntas, list):
+            continue
+
+        cambio = False
+        for pregunta in preguntas:
+            if not isinstance(pregunta, dict):
+                continue
+            segura = pista_accesible_para(pregunta)
+            if pregunta.get("pista") != segura:
+                pregunta["pista"] = segura
+                cambio = True
+            if str(pregunta.get("audio") or "").strip() and pregunta.get("audio") != f"Pista. {segura}":
+                pregunta["audio"] = f"Pista. {segura}"
+                cambio = True
+
+        if cambio:
+            actividad.preguntas = list(preguntas)
+            flag_modified(actividad, "preguntas")
+            ajustadas += 1
+
+    return ajustadas
 
 
 def completar_preguntas_ejemplo(actividad: Actividad, preguntas_ejemplo: list[dict]) -> None:
@@ -278,36 +332,36 @@ def crear_actividades(modulos: dict[str, Modulo]) -> None:
                     "opciones": ["A", "E", "I"],
                     "correcta": "A",
                     "tipo": "opcion_multiple",
-                    "pista": "Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+                    "pista": "Di la palabra avion muy despacio y escucha el primer sonido que sale de tu boca.",
                     "explicacion": "La palabra avion comienza con la vocal A",
-                    "audio": "Pista. Mi nombre empieza con la letra que parece una casita con techo puntiagudo y viajo por el aire.",
+                    "audio": "Pista. Di la palabra avion muy despacio y escucha el primer sonido que sale de tu boca.",
                 },
                 {
                     "pregunta": "La palabra elefante con que vocal empieza?",
                     "opciones": ["A", "E", "O"],
                     "correcta": "E",
                     "tipo": "opcion_multiple",
-                    "pista": "Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+                    "pista": "Repite elefante en voz alta y presta oido al primer sonido que oigas.",
                     "explicacion": "La palabra elefante comienza con la vocal E",
-                    "audio": "Pista. Mi nombre empieza con la letra que parece un peine de tres dientes y tengo trompa larga y orejas grandes.",
+                    "audio": "Pista. Repite elefante en voz alta y presta oido al primer sonido que oigas.",
                 },
                 {
                     "pregunta": "La palabra isla con que vocal empieza?",
                     "opciones": ["I", "U", "E"],
                     "correcta": "I",
                     "tipo": "opcion_multiple",
-                    "pista": "Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+                    "pista": "Susurra isla despacio y escucha como suena el principio de la palabra.",
                     "explicacion": "La palabra isla comienza con la vocal I",
-                    "audio": "Pista. Mi nombre empieza con la letra mas delgada, con un puntito arriba, y soy tierra rodeada de agua.",
+                    "audio": "Pista. Susurra isla despacio y escucha como suena el principio de la palabra.",
                 },
                 {
                     "pregunta": "La palabra mesa empieza con la letra M. ¿Verdadero o falso?",
                     "opciones": ["Verdadero", "Falso"],
                     "correcta": "Verdadero",
                     "tipo": "verdadero_falso",
-                    "pista": "Piensa en la primera letra de la palabra mesa.",
+                    "pista": "Dicta despacio la palabra mesa y escucha el primer sonido que hace tu boca.",
                     "explicacion": "Mesa empieza con la M, asi que la afirmacion es verdadera.",
-                    "audio": "Pista: mesa empieza con la letra M.",
+                    "audio": "Pista. Dicta despacio la palabra mesa y escucha el primer sonido que hace tu boca.",
                 },
             ],
         },
@@ -322,36 +376,36 @@ def crear_actividades(modulos: dict[str, Modulo]) -> None:
                     "opciones": ["Cinco", "Cuatro", "Seis"],
                     "correcta": "Cinco",
                     "tipo": "opcion_multiple",
-                    "pista": "Cuenta los dedos de una mano: uno, dos, tres, cuatro, cinco.",
+                    "pista": "Toca cada dedo de una mano con la otra y cuenta en voz alta.",
                     "explicacion": "Una mano tiene cinco dedos: cuatro dedos y el pulgar.",
-                    "audio": "Pista: cuenta los dedos de una mano.",
+                    "audio": "Pista. Toca cada dedo de una mano con la otra y cuenta en voz alta.",
                 },
                 {
                     "pregunta": "Cuantas patas tiene un perro?",
                     "opciones": ["Cuatro", "Dos", "Tres"],
                     "correcta": "Cuatro",
                     "tipo": "opcion_multiple",
-                    "pista": "Piensa en las patas delanteras y traseras del perro.",
+                    "pista": "Escucha la palabra perro y cuenta en voz alta las patas con las que camina.",
                     "explicacion": "Un perro tiene cuatro patas: dos delanteras y dos traseras.",
-                    "audio": "Pista: dos patas delanteras y dos patas traseras.",
+                    "audio": "Pista. Escucha la palabra perro y cuenta en voz alta las patas con las que camina.",
                 },
                 {
                     "pregunta": "Cuantos ojos tienes?",
                     "opciones": ["Dos", "Uno", "Tres"],
                     "correcta": "Dos",
                     "tipo": "opcion_multiple",
-                    "pista": "Mira tus ojos: uno a la izquierda y uno a la derecha.",
+                    "pista": "Toca suavemente tu cara con los dedos y cuenta en voz alta.",
                     "explicacion": "Las personas tenemos dos ojos para ver.",
-                    "audio": "Pista: un ojo a la izquierda y otro a la derecha.",
+                    "audio": "Pista. Toca suavemente tu cara con los dedos y cuenta en voz alta.",
                 },
                 {
                     "pregunta": "Dos mas dos es ______.",
                     "opciones": ["Cuatro", "Cinco", "Tres"],
                     "correcta": "Cuatro",
                     "tipo": "completar",
-                    "pista": "Junta dos dedos y otros dos dedos. Cuantos hay en total?",
+                    "pista": "Da dos golpecitos suaves en la mesa, haz una pausa y da otros dos. Cuenta todos en voz alta.",
                     "explicacion": "Dos mas dos es cuatro. Al juntar dos y dos obtenemos cuatro.",
-                    "audio": "Pista: dos dedos y otros dos dedos, cuenta todos.",
+                    "audio": "Pista. Da dos golpecitos suaves en la mesa, haz una pausa y da otros dos. Cuenta todos en voz alta.",
                 },
             ],
         },
@@ -411,8 +465,10 @@ def cargar_datos() -> None:
     crear_estudiantes()
     crear_actividades(modulos)
     normalizar_preguntas_vocales()
-    actualizar_pistas_vocales()
+    actualizar_pistas_accesibles()
+    ajustadas = hacer_pistas_accesibles()
     db.session.commit()
+    print(f"  Pistas adaptadas para discapacidad visual: {ajustadas} actividad(es)")
 
     print("Datos iniciales cargados correctamente.")
     print(f"  Administrador: {CORREO_ADMIN} / {PASSWORD_ADMIN}")

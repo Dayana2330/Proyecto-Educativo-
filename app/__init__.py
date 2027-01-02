@@ -18,11 +18,13 @@ def create_app(config_class: type = Config):
     from app.routes.auth import auth_bp
     from app.routes.admin import admin_bp
     from app.routes.estudiante import estudiante_bp
+    from app.routes.ia_asistente import ia_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(estudiante_bp)
+    app.register_blueprint(ia_bp)
 
     # Seguridad: CSRF y usuario actual.
     from app.seguridad import obtener_csrf_token, proteger_csrf, usuario_actual

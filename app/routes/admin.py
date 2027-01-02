@@ -611,6 +611,8 @@ def editar_modulo(modulo_id):
 def _cargar_preguntas(raw):
     import json
 
+    from app.services.gemini_service import es_pista_visual, pista_accesible_para
+
     if not raw:
         return None, 'Debes ingresar al menos una pregunta en formato JSON.'
     try:
@@ -619,6 +621,21 @@ def _cargar_preguntas(raw):
         return None, 'El formato de preguntas no es JSON válido.'
     if not isinstance(preguntas, list) or not preguntas:
         return None, 'Las preguntas deben ser una lista JSON con al menos una pregunta.'
+
+    # Toda actividad nueva o editada queda con pistas solo de sonido, voz y tacto.
+    ajustadas = 0
+    for pregunta in preguntas:
+        if not isinstance(pregunta, dict):
+            continue
+        original = str(pregunta.get("pista") or pregunta.get("audio") or "").strip()
+        segura = pista_accesible_para(pregunta)
+        pregunta["pista"] = segura
+        if str(pregunta.get("audio") or "").strip() or es_pista_visual(original):
+            pregunta["audio"] = f"Pista. {segura}"
+        if original != segura:
+            ajustadas += 1
+    if ajustadas:
+        flash(f'Se ajustaron {ajustadas} pista(s) para que sean solo de sonido y tacto.', 'info')
     return preguntas, None
 
 
