@@ -17,23 +17,31 @@
   .btn-actividad { border-radius: 16px; padding: 0.9rem 1.4rem; font-size: calc(1.05rem * var(--factor-escala)); font-weight: 800; text-decoration: none; border: 3px solid var(--color-amarillo); background: var(--color-amarillo); color: #081C38; display: inline-block; cursor: pointer; }
   .btn-actividad.secundario { background: transparent; color: #FFFFFF; }
   .texto-leccion { margin-top: 0.8rem; font-size: calc(1.05rem * var(--factor-escala)); text-align: center; line-height: 1.6; }
+  .contexto-accesible { margin: 0.35rem auto 0; padding: 0.35rem 0.9rem; max-width: 100%; display: inline-block; border: 2px solid rgba(248,195,0,0.8); border-radius: 999px; background: rgba(248,195,0,0.12); color: #FFFFFF; font-size: calc(0.98rem * var(--factor-escala)); font-weight: 800; text-align: center; line-height: 1.35; }
 </style>
 {% endblock %}
 
 {% block content %}
 {% set sufijo_nivel = ' del nivel ' ~ nivel if nivel else '' %}
 <section class="contenedor-leccion" aria-labelledby="titulo-leccion"
-         data-descripcion-pantalla="En la parte más alta y al centro de la pantalla está el título &quot;Video de {{ modulo.nombre }}{{ sufijo_nivel }}&quot;, y justo debajo se encuentra un recuadro grande con el video llamado &quot;{{ video_titulo }}&quot;{% if not sin_video %}, arriba de este video están dos botones grandes: a la izquierda &quot;Reproducir / Pausar&quot; y a la derecha &quot;Repetir video&quot;{% endif %}, mientras que justo debajo del video hay otros dos botones grandes: a la izquierda &quot;Volver a niveles&quot; y a la derecha &quot;¡Listo, empezar actividades!&quot; para pasar a las preguntas de este nivel; finalmente, en la parte más baja de la pantalla, hay una fila con cuatro botones grandes ordenados de izquierda a derecha que son &quot;Volumen&quot;, &quot;Velocidad de voz&quot;, &quot;Tamaño del texto&quot; y &quot;Comandos de voz&quot;.">
+         data-descripcion-pantalla="Ubicación: {{ contexto_accesible or ('Video de ' ~ modulo.nombre ~ sufijo_nivel) }}. En la parte más alta y al centro de la pantalla está el título &quot;Video de {{ modulo.nombre }}{{ sufijo_nivel }}&quot;, y justo debajo se encuentra un recuadro grande con el video llamado &quot;{{ video_titulo }}&quot;{% if not sin_video and not es_youtube %}, arriba de este video están dos botones grandes: a la izquierda &quot;Reproducir / Pausar&quot; y a la derecha &quot;Repetir video&quot;{% endif %}, mientras que justo debajo del video hay dos botones grandes: a la izquierda &quot;Volver a niveles&quot; y a la derecha &quot;{{ texto_siguiente }}&quot; para avanzar al siguiente paso de la ruta; finalmente, en la parte más baja de la pantalla, hay una fila con cuatro botones grandes ordenados de izquierda a derecha que son &quot;Volumen&quot;, &quot;Velocidad de voz&quot;, &quot;Tamaño del texto&quot; y &quot;Comandos de voz&quot;.">
   <header class="encabezado-inicio">
     <div class="pildora-titulo" data-descripcion="Video del módulo {{ modulo.nombre }}{{ sufijo_nivel }}.">
       <h1 id="titulo-leccion">Video de {{ modulo.nombre }}{{ sufijo_nivel }}</h1>
     </div>
+    {% if contexto_accesible %}
+      <p class="contexto-accesible" id="contexto-accesible" tabindex="0"
+         aria-label="Ubicación en la ruta: {{ contexto_accesible }}"
+         data-descripcion="Ubicación en la ruta: {{ contexto_accesible }}.">
+        {{ contexto_accesible }}
+      </p>
+    {% endif %}
   </header>
 
   <div class="tarjeta-leccion">
     {% if sin_video %}
-      <p class="texto-leccion" data-descripcion="Este nivel todavía no tiene video. Puedes pulsar el botón ¡Listo, empezar actividades! para pasar a las preguntas.">
-        Este nivel todavía no tiene video. Cuando estés listo, pulsa <strong>¡Listo, empezar actividades!</strong> para pasar a las preguntas.
+      <p class="texto-leccion" data-descripcion="Este paso todavía no tiene video. Puedes pulsar el botón {{ texto_siguiente }} para continuar con la ruta del nivel.">
+        Este paso todavía no tiene video. Cuando estés listo, pulsa <strong>{{ texto_siguiente }}</strong> para continuar.
       </p>
     {% else %}
       {% if not es_youtube %}
@@ -48,17 +56,17 @@
       {% if es_youtube %}
         <iframe class="video-marco"
                 src="{{ video_embed_url }}"
-                title="Video de {{ modulo.nombre }}"
+                title="Video {{ video_titulo }}"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowfullscreen
                 data-descripcion="Video {{ video_titulo }} del módulo {{ modulo.nombre }}{{ sufijo_nivel }}."></iframe>
-        <p class="texto-leccion" data-descripcion="Este video es de YouTube o de Google Drive. Usa el botón de reproducir del video para iniciarlo. Cuando termines, pulsa ¡Listo, empezar actividades! para pasar a las preguntas.">
-          Usa el botón de reproducir del video. Cuando termines, pulsa <strong>¡Listo, empezar actividades!</strong> para pasar a las preguntas.
+        <p class="texto-leccion" data-descripcion="Este video es de YouTube o de Google Drive. Usa el botón de reproducir del video para iniciarlo. Cuando termines, pulsa {{ texto_siguiente }} para continuar.">
+          Usa el botón de reproducir del video. Cuando termines, pulsa <strong>{{ texto_siguiente }}</strong> para continuar.
         </p>
       {% else %}
-        <video id="video-leccion" class="video-leccion" controls preload="metadata"
+        <video id="video-leccion" class="video-leccion" controls preload="metadata" playsinline
+               src="{{ video_url }}"
                data-descripcion="Video {{ video_titulo }} del módulo {{ modulo.nombre }}{{ sufijo_nivel }}.">
-          <source src="{{ video_url }}" type="video/mp4">
           Tu navegador no pudo reproducir el video.
         </video>
       {% endif %}
@@ -67,8 +75,8 @@
     <div class="acciones-leccion">
       <a class="btn-actividad secundario" href="{{ url_for('estudiante.ver_niveles', modulo_id=modulo.id) }}"
          data-descripcion="Volver a los niveles del módulo {{ modulo.nombre }}.">Volver a niveles</a>
-      <a class="btn-actividad" id="btn-empezar-actividades" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=modulo.id, nivel=nivel) }}"
-         data-descripcion="Listo, empezar las actividades del nivel {{ nivel }} del módulo {{ modulo.nombre }}.">¡Listo, empezar actividades!</a>
+      <a class="btn-actividad btn-continuar" id="btn-continuar" href="{{ siguiente_url }}"
+         data-descripcion="Continuar con el siguiente paso de la ruta del nivel {{ nivel }} del módulo {{ modulo.nombre }}.">{{ texto_siguiente }}</a>
     </div>
   </div>
 </section>
@@ -77,6 +85,19 @@
 {% block extra_js %}
 <script>
   document.addEventListener("DOMContentLoaded", () => {
+    if (new URLSearchParams(window.location.search).has("anunciar") && typeof hablar === "function") {
+      const contexto = (document.getElementById("contexto-accesible")?.textContent || "").trim();
+      if (contexto) {
+        setTimeout(() => {
+          if (typeof detenerVozActual === "function") detenerVozActual();
+          hablar(`Estás en ${contexto}.`, true, null, {
+            velocidad: Math.min(ConfigAudio.velocidad, 0.85),
+            bloquearNavegacion: true,
+          });
+        }, 350);
+      }
+    }
+
     const video = document.getElementById("video-leccion");
     const btnPlay = document.getElementById("btn-video-play");
     const btnRepetir = document.getElementById("btn-video-repetir");

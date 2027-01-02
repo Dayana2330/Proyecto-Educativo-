@@ -9,6 +9,8 @@
   .tarjeta-actividad { border: 4px solid var(--color-amarillo); border-radius: 24px; padding: 2rem; background: rgba(255,255,255,0.04); }
   .titulo-actividad { color: var(--color-amarillo); font-size: calc(2rem * var(--factor-escala)); margin-bottom: 0.35rem; text-align: center; }
   .meta-nivel { text-align: center; color: #F7F0D9; font-weight: 700; margin-bottom: 0.75rem; font-size: calc(1rem * var(--factor-escala)); }
+  .contexto-accesible { margin: 0 auto 0.55rem; padding: 0.35rem 0.9rem; display: block; width: fit-content; max-width: 100%; border: 2px solid rgba(248,195,0,0.8); border-radius: 999px; background: rgba(248,195,0,0.12); color: #FFFFFF; font-size: calc(0.98rem * var(--factor-escala)); font-weight: 800; text-align: center; line-height: 1.35; }
+  .encabezado-final { margin: 0.25rem 0 0.9rem; padding: 0.7rem 0.9rem; border: 4px solid var(--color-amarillo); border-radius: 16px; background: rgba(248,195,0,0.16); color: #F8C300; font-size: calc(1.25rem * var(--factor-escala)); font-weight: 900; text-align: center; line-height: 1.35; }
   .bloque-progreso { margin-bottom: 0.9rem; }
   .progreso-texto { text-align: center; font-weight: 700; margin-bottom: 0.4rem; font-size: calc(1.1rem * var(--factor-escala)); }
   .barra-progreso { height: 12px; border: 2px solid var(--color-amarillo); border-radius: 999px; overflow: hidden; max-width: 520px; margin: 0 auto; }
@@ -38,15 +40,21 @@
 
 {% block content %}
 <section class="actividad-wrap" aria-labelledby="titulo-actividad"
-         data-descripcion-pantalla="Estás en la actividad {{ actividad.titulo }}{% if total_en_nivel and total_en_nivel > 1 %}, actividad {{ posicion_nivel }} de {{ total_en_nivel }} del nivel {{ nivel_actual }}{% endif %}. Di describir pantalla para escuchar los detalles de la pregunta actual.">
+         data-descripcion-pantalla="{% if contexto_accesible %}Ubicación en la ruta: {{ contexto_accesible }}. {% endif %}{% if es_actividad_final %}Actividad Final del Nivel. Necesitas {{ puntaje_minimo }} por ciento para pasar de nivel. {% endif %}Estás en la actividad {{ actividad.titulo }}{% if total_en_nivel and total_en_nivel > 1 %}, actividad {{ posicion_nivel }} de {{ total_en_nivel }} del nivel {{ nivel_actual }}{% endif %}. Di describir pantalla para escuchar los detalles de la pregunta actual.">
   <div class="tarjeta-actividad">
-    <h1 id="titulo-actividad" class="titulo-actividad">{{ actividad.titulo }}</h1>
-    {% if total_en_nivel and total_en_nivel > 1 %}
-      <p class="meta-nivel" aria-label="Actividad {{ posicion_nivel }} de {{ total_en_nivel }} del nivel {{ nivel_actual }}">
-        Nivel {{ nivel_actual }} · Actividad {{ posicion_nivel }} de {{ total_en_nivel }}
+    {% if contexto_accesible %}
+      <p class="contexto-accesible" id="contexto-accesible" tabindex="0"
+         aria-label="Ubicación en la ruta: {{ contexto_accesible }}"
+         data-descripcion="Ubicación en la ruta: {{ contexto_accesible }}.">
+        {{ contexto_accesible }}
       </p>
-    {% elif nivel_actual %}
-      <p class="meta-nivel">Nivel {{ nivel_actual }}</p>
+    {% endif %}
+    <h1 id="titulo-actividad" class="titulo-actividad">{{ actividad.titulo }}</h1>
+    {% if es_actividad_final %}
+      <h2 id="encabezado-final" class="encabezado-final"
+          data-descripcion="Actividad Final del Nivel. Necesitas {{ puntaje_minimo }} por ciento para pasar de nivel.">
+        Actividad Final del Nivel (Necesitas {{ puntaje_minimo }}% para pasar de nivel)
+      </h2>
     {% endif %}
 
     {% if preguntas %}
@@ -71,11 +79,11 @@
 
       <div class="confirmacion-resultado" id="confirmacion-resultado" role="alertdialog"
            aria-labelledby="titulo-confirmacion" aria-describedby="texto-confirmacion" hidden>
-        <p id="titulo-confirmacion"><strong>{% if siguiente_actividad_id %}¿Enviar tus respuestas y continuar?{% else %}¿Enviar tu resultado?{% endif %}</strong></p>
-        <p id="texto-confirmacion">{% if siguiente_actividad_id %}Al confirmar pasarás a la siguiente actividad del nivel.{% else %}Puedes revisar con calma antes de terminar.{% endif %}</p>
+        <p id="titulo-confirmacion"><strong>{% if es_actividad_final %}¿Enviar tu resultado?{% else %}¿Enviar tus respuestas y continuar?{% endif %}</strong></p>
+        <p id="texto-confirmacion">{% if es_actividad_final %}Puedes revisar con calma antes de terminar.{% else %}Al confirmar continuarás con el siguiente paso del nivel.{% endif %}</p>
         <div class="acciones-actividad">
           <button type="button" class="btn-accion btn-accion-principal" id="btn-confirmar"
-                  data-descripcion="{% if siguiente_actividad_id %}Sí, enviar y continuar con la siguiente actividad.{% else %}Sí, enviar el resultado de la actividad.{% endif %}">{% if siguiente_actividad_id %}Sí, continuar{% else %}Sí, enviar resultado{% endif %}</button>
+                  data-descripcion="{% if es_actividad_final %}Sí, enviar el resultado de la actividad.{% else %}Sí, enviar y continuar con el siguiente paso.{% endif %}">{% if es_actividad_final %}Sí, enviar resultado{% else %}Sí, continuar{% endif %}</button>
           <button type="button" class="btn-accion btn-accion-secundaria" id="btn-revisar"
                   data-descripcion="No, volver a revisar las preguntas sin enviar el resultado.">No, revisar</button>
         </div>
@@ -92,6 +100,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="correctas" id="input-correctas" value="0">
         <input type="hidden" name="total" id="input-total" value="{{ preguntas|length }}">
+        <input type="hidden" name="respuestas" id="input-respuestas" value="[]">
         <input type="hidden" name="secuencia" value="{{ '1' if es_secuencia else '0' }}">
       </form>
     {% else %}
@@ -110,6 +119,7 @@
 {% if preguntas %}
 <script>
   const preguntas = {{ preguntas|tojson }};
+  const esActividadFinal = {{ 'true' if es_actividad_final else 'false' }};
   const estado = {
     indice: 0,
     correctas: 0,
@@ -176,6 +186,8 @@
     const actual = preguntas[estado.indice];
     const opciones = Array.isArray(actual.opciones) ? actual.opciones : [];
     const tituloActividad = (document.getElementById('titulo-actividad')?.textContent || '').trim();
+    const contexto = (document.getElementById('contexto-accesible')?.textContent || '').trim();
+    const encabezadoFinal = (document.getElementById('encabezado-final')?.textContent || '').trim();
     const ayudaConPista = btnPista && !btnPista.hidden;
 
     const textoAyuda = ayudaConPista
@@ -183,6 +195,7 @@
       : 'Más abajo encontrarás dos botones de ayuda en fila: el de la izquierda sirve para volver a escuchar la pregunta, y el de la derecha para volver atrás.';
 
     seccion.setAttribute('data-descripcion-pantalla',
+      `${contexto ? `${contexto}. ` : ''}${encabezadoFinal ? `${encabezadoFinal}. ` : ''}` +
       `Estás en la actividad ${tituloActividad}, pregunta ${numero} de ${totalPreguntas}. ` +
       `A continuación tienes ${numeroEnPalabras(opciones.length)} botones de respuesta, ` +
       `ubicados de izquierda a derecha: ${listaOpcionesParaDescripcion(opciones)}. ` +
@@ -237,7 +250,7 @@
 
     confirmacion.hidden = true;
     btnSiguiente.hidden = true;
-    btnSiguiente.textContent = estado.indice === totalPreguntas - 1 ? 'Ver resultado' : 'Siguiente';
+    btnSiguiente.textContent = 'Siguiente';
 
     contenedorOpciones.innerHTML = '';
     actual.opciones.forEach((opcion, indice) => {
@@ -321,13 +334,26 @@
     btnSiguiente.hidden = true;
     confirmacion.hidden = false;
     btnConfirmar.focus();
-    hablarLocal('Antes de enviar, revisa si quieres. Di sí, enviar resultado, o no, revisar.');
+    hablarLocal(esActividadFinal
+      ? 'Antes de enviar tu resultado, revisa si quieres. Di sí, enviar resultado, o no, revisar.'
+      : 'Antes de continuar, revisa si quieres. Di sí, continuar, o no, revisar.');
   }
 
   function confirmarResultado() {
     if (!estado.confirmando) return;
-    document.getElementById('input-correctas').value = String(estado.correctas);
+    // Recalcula los aciertos desde las respuestas guardadas, contando todas las preguntas.
+    let correctasCalculadas = 0;
+    estado.respuestas.forEach((respuesta, indice) => {
+      if (respuesta === null || respuesta === undefined) return;
+      if (normalizar(respuesta) === normalizar(preguntas[indice].correcta)) {
+        correctasCalculadas += 1;
+      }
+    });
+    estado.correctas = correctasCalculadas;
+    document.getElementById('input-correctas').value = String(correctasCalculadas);
     document.getElementById('input-total').value = String(totalPreguntas);
+    const inputRespuestas = document.getElementById('input-respuestas');
+    if (inputRespuestas) inputRespuestas.value = JSON.stringify(estado.respuestas);
     formResultado.submit();
   }
 
@@ -370,12 +396,14 @@
   window.hablarActividad = hablarLocal;
   mostrarPregunta(0);
 
-  // Al llegar desde "Empezar actividades" del video, anuncia la primera pregunta.
+  // Al llegar desde otro paso de la ruta, anuncia la ubicación y la primera pregunta.
   if (new URLSearchParams(window.location.search).has('anunciar')) {
     window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => {
         if (typeof detenerVozActual === 'function') detenerVozActual();
-        hablarLocal(`${textoAnuncioPregunta(1)} ${conPunto(preguntas[0].pregunta)}`);
+        const contexto = (document.getElementById('contexto-accesible')?.textContent || '').trim();
+        const encabezadoFinal = (document.getElementById('encabezado-final')?.textContent || '').trim();
+        hablarLocal(`${contexto ? `${contexto}. ` : ''}${encabezadoFinal ? `${encabezadoFinal}. ` : ''}${textoAnuncioPregunta(1)} ${conPunto(preguntas[0].pregunta)}`);
       }, 400);
     });
   }

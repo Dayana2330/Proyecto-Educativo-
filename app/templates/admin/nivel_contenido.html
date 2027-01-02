@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Nivel {{ nivel.numero }}: {{ nivel.nombre }} - Aprende Jugando</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_estudiantes.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_niveles.css') }}">
+</head>
+<body>
+    <header class="barra-superior">
+        <div class="bloque-izquierdo">
+            <a href="{{ url_for('admin.panel') }}" class="btn-volver">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+                </svg>
+                <span>Volver al panel</span>
+            </a>
+        </div>
+        <div class="marca-header">
+            <svg class="logo-libro" viewBox="0 0 64 64" aria-hidden="true">
+                <line x1="22" y1="12" x2="19" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="30" y1="10" x2="30" y2="4" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <line x1="38" y1="12" x2="41" y2="6" stroke="#F8C300" stroke-width="3" stroke-linecap="round"/>
+                <path d="M10 20 C18 18, 26 20, 32 24 L32 50 C26 46, 18 44, 10 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M54 20 C46 18, 38 20, 32 24 L32 50 C38 46, 46 44, 54 46 Z" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+                <circle cx="17" cy="28" r="1.8" fill="#FFFFFF"/>
+                <circle cx="23" cy="28" r="1.8" fill="#FFFFFF"/>
+                <circle cx="17" cy="34" r="1.8" fill="#FFFFFF"/>
+                <circle cx="23" cy="39" r="1.8" fill="#FFFFFF"/>
+            </svg>
+            <div class="titulos-marca">
+                <span class="titulo-app">Aprende Jugando</span>
+                <span class="etiqueta-panel">Panel Administrativo</span>
+            </div>
+        </div>
+        <div class="bloque-derecho">
+            <span class="separador-vertical" aria-hidden="true"></span>
+            <div class="perfil-admin" title="{{ session.get('admin_nombre', 'Administrador') }}">
+                <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                    <path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                </svg>
+                <span>{{ session.get('admin_nombre', 'Administrador').split(' ')[0] }}</span>
+            </div>
+            <a href="{{ url_for('auth.logout_admin') }}" class="btn-cerrar-sesion">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="currentColor" d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+                </svg>
+                <span>Cerrar sesión</span>
+            </a>
+        </div>
+    </header>
+
+    <main class="contenedor-niveles">
+        <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                    <div class="toast toast-{{ 'error' if category == 'error' else ('info' if category == 'info' else 'exito') }}" role="{{ 'alert' if category == 'error' else 'status' }}">
+                        <span class="toast-mensaje">{{ message }}</span>
+                        <button type="button" class="toast-cerrar" aria-label="Cerrar notificación">×</button>
+                    </div>
+                {% endfor %}
+            {% endwith %}
+        </div>
+
+        <section class="cabecera-pagina" aria-labelledby="titulo-nivel">
+            <div class="cabecera-titulos">
+                <a href="{{ url_for('admin.gestionar_niveles', modulo_id=modulo.id) }}" class="btn-fantasma btn-mini" style="align-self:flex-start; padding-left:0;">
+                    ← Volver a Niveles
+                </a>
+                <span class="subtitulo">{{ modulo.nombre }} · Constructor del Nivel</span>
+                <h1 id="titulo-nivel">Nivel {{ nivel.numero }}: {{ nivel.nombre }}</h1>
+            </div>
+            <div class="cabecera-acciones">
+                <button type="button" class="btn-primario btn-nuevo-tema"
+                        data-action="{{ url_for('admin.crear_tema', nivel_id=nivel.id) }}">
+                    + Agregar Tema
+                </button>
+            </div>
+        </section>
+
+        <!-- SECCIÓN A: Temas y secuencia de contenido -->
+        <section aria-labelledby="titulo-temas">
+            <div class="lista-temas"
+                 data-lista-temas
+                 data-url="{{ url_for('admin.reordenar_temas') }}"
+                 data-padre-id="{{ nivel.id }}"
+                 aria-label="Temas del nivel">
+                {% for tema in temas %}
+                    <article class="tema-card {% if abrir_tema_id == tema.id %}abierto{% endif %}" data-id="{{ tema.id }}">
+                        <div class="tema-cabecera">
+                            <span class="drag-handle" title="Arrastra para reordenar el tema" aria-hidden="true">⋮⋮</span>
+                            <button type="button" class="tema-toggle"
+                                    aria-expanded="{{ 'true' if abrir_tema_id == tema.id else 'false' }}"
+                                    aria-controls="tema-cuerpo-{{ tema.id }}">
+                                <span class="tema-toggle-textos">
+                                    <span class="tema-titulo">{{ tema.titulo }}</span>
+                                    <span class="tema-resumen">
+                                        {{ tema.videos_count }} {{ 'Video' if tema.videos_count == 1 else 'Videos' }}
+                                        •
+                                        {{ tema.actividades_count }} {{ 'Actividad' if tema.actividades_count == 1 else 'Actividades' }}
+                                    </span>
+                                </span>
+                                <span class="tema-chevron" aria-hidden="true">▶</span>
+                            </button>
+                            <div class="tema-acciones">
+                                <button type="button" class="btn-secundario btn-mini btn-editar-tema"
+                                        data-action="{{ url_for('admin.editar_tema', tema_id=tema.id) }}"
+                                        data-titulo="{{ tema.titulo }}">
+                                    Editar
+                                </button>
+                                <form method="POST" action="{{ url_for('admin.eliminar_tema', tema_id=tema.id) }}"
+                                      data-confirmar="Se eliminará el tema «{{ tema.titulo }}» y todos sus videos y actividades de la secuencia. Las actividades seguirán disponibles en el banco. ¿Deseas continuar?"
+                                      data-titulo-confirmar="Eliminar tema">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn-peligro btn-mini">Eliminar</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="tema-cuerpo" id="tema-cuerpo-{{ tema.id }}" {% if abrir_tema_id != tema.id %}hidden{% endif %}>
+                            <div class="barra-secuencia">
+                                <button type="button" class="btn-primario btn-mini btn-agregar-video"
+                                        data-action="{{ url_for('admin.agregar_video_tema', tema_id=tema.id) }}"
+                                        data-tema-titulo="{{ tema.titulo }}">
+                                    + Video
+                                </button>
+                                <button type="button" class="btn-secundario btn-mini btn-agregar-actividad"
+                                        data-action="{{ url_for('admin.agregar_actividad_tema', tema_id=tema.id) }}"
+                                        data-tema-titulo="{{ tema.titulo }}"
+                                        data-ids="{{ tema.usadas_modulo|tojson }}">
+                                    + Actividad
+                                </button>
+                            </div>
+
+                            {% if tema['items'] %}
+                                <div class="lista-secuencia"
+                                     data-lista-items
+                                     data-url="{{ url_for('admin.reordenar_items_tema') }}"
+                                     data-padre-id="{{ tema.id }}"
+                                     aria-label="Secuencia del tema {{ tema.titulo }}">
+                                    {% for item in tema['items'] %}
+                                        <div class="item-secuencia" data-id="{{ item.id }}">
+                                            <span class="drag-handle" title="Arrastra para cambiar el orden en la secuencia" aria-hidden="true">⋮⋮</span>
+                                            <span class="numero-paso">{{ loop.index }}</span>
+                                            {% if item.tipo == 'video' %}
+                                                <span class="badge badge-video">▶ Video</span>
+                                                <div class="item-titulo">
+                                                    {{ item.titulo or 'Video' }}
+                                                    {% if item.video_url %}
+                                                        <span class="item-meta">{{ item.video_url }}</span>
+                                                    {% endif %}
+                                                </div>
+                                                <div class="acciones-item">
+                                                    <button type="button" class="btn-secundario btn-mini btn-editar-video"
+                                                            data-action="{{ url_for('admin.editar_video_item', item_id=item.id) }}"
+                                                            data-titulo="{{ item.titulo or '' }}"
+                                                            data-video-url="{{ item.video_url or '' }}"
+                                                            data-tema-titulo="{{ tema.titulo }}">
+                                                        Editar
+                                                    </button>
+                                                    <form method="POST" action="{{ url_for('admin.eliminar_item_tema', item_id=item.id) }}"
+                                                          data-confirmar="Se quitará el video «{{ item.titulo or 'Video' }}» de este tema. ¿Deseas continuar?"
+                                                          data-titulo-confirmar="Quitar video">
+                                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                        <button type="submit" class="btn-peligro btn-mini">Quitar</button>
+                                                    </form>
+                                                </div>
+                                            {% else %}
+                                                <span class="badge badge-actividad">✎ Actividad</span>
+                                                <div class="item-titulo">
+                                                    {{ item.actividad.titulo if item.actividad else (item.titulo or 'Actividad') }}
+                                                    {% if item.actividad and not item.actividad.activo %}
+                                                        <span class="item-meta">Actividad deshabilitada en el banco</span>
+                                                    {% endif %}
+                                                </div>
+                                                <div class="acciones-item">
+                                                    <form method="POST" action="{{ url_for('admin.eliminar_item_tema', item_id=item.id) }}"
+                                                          data-confirmar="Se quitará la actividad «{{ item.actividad.titulo if item.actividad else (item.titulo or 'Actividad') }}» de la secuencia de este tema. Seguirá disponible en el banco de actividades. ¿Deseas continuar?"
+                                                          data-titulo-confirmar="Quitar actividad">
+                                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                        <button type="submit" class="btn-peligro btn-mini">Quitar</button>
+                                                    </form>
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="estado-vacio compacto">
+                                    <span>Este tema aún no tiene videos ni actividades en su secuencia. Usa «+ Video» o «+ Actividad» para agregarlos.</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </article>
+                {% else %}
+                    <div class="estado-vacio">
+                        <strong>Aún no hay temas en este nivel</strong>
+                        <span>Usa el botón «+ Agregar Tema» para comenzar a construir la ruta de aprendizaje.</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- SECCIÓN B: Actividad Final del nivel -->
+        <section class="tarjeta-final" aria-labelledby="titulo-final">
+            <div>
+                <h2 id="titulo-final">Actividad Final (Requisito para pasar al siguiente nivel)</h2>
+                <p class="texto-final">Esta actividad evalúa los conocimientos de todo el nivel. El estudiante deberá aprobarla para desbloquear el siguiente nivel.</p>
+            </div>
+            <div class="final-grid">
+                <div class="final-bloque">
+                    <h3>Actividad final actual</h3>
+                    {% if nivel.actividad_final %}
+                        <div class="final-actual lista">
+                            <span class="final-actual-icono" aria-hidden="true">✓</span>
+                            <div>
+                                <strong>{{ nivel.actividad_final.titulo }}</strong>
+                                <small>Asignada como requisito para aprobar el nivel</small>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="final-actual pendiente">
+                            <span class="final-actual-icono" aria-hidden="true">!</span>
+                            <div>
+                                <strong>No hay actividad final asignada</strong>
+                                <small>Selecciona una actividad del banco para completar este nivel.</small>
+                            </div>
+                        </div>
+                    {% endif %}
+                    <div class="final-acciones">
+                        <button type="button" class="btn-primario btn-mini btn-seleccionar-final"
+                                data-action="{{ url_for('admin.asignar_actividad_final', nivel_id=nivel.id) }}"
+                                data-actual="{{ nivel.actividad_final_id or '' }}">
+                            Seleccionar / Cambiar Actividad Final
+                        </button>
+                        {% if nivel.actividad_final %}
+                            <form method="POST" action="{{ url_for('admin.asignar_actividad_final', nivel_id=nivel.id) }}"
+                                  data-confirmar="Se quitará la Actividad Final asignada al nivel. ¿Deseas continuar?"
+                                  data-titulo-confirmar="Quitar Actividad Final">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn-peligro btn-mini">Quitar</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="final-bloque">
+                    <h3>Regla de aprobación</h3>
+                    <form method="POST" action="{{ url_for('admin.guardar_puntaje_aprobacion', nivel_id=nivel.id) }}" class="puntaje-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="campo">
+                            <label for="puntaje_minimo">Puntaje mínimo para aprobar (%)</label>
+                            <input type="number" id="puntaje_minimo" name="puntaje_minimo_aprobacion"
+                                   min="0" max="100" step="1" required
+                                   value="{{ nivel.puntaje_minimo_aprobacion if nivel.puntaje_minimo_aprobacion is not none else 80 }}">
+                        </div>
+                        <button type="submit" class="btn-primario">Guardar</button>
+                    </form>
+                    <small class="ayuda-campo">El estudiante deberá obtener al menos este porcentaje en la Actividad Final para desbloquear el siguiente nivel.</small>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Agregar / Editar tema -->
+    <div id="modal-tema" class="modal-fondo" hidden>
+        <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-tema">
+            <div class="modal-cabecera">
+                <div>
+                    <h3 id="titulo-modal-tema">Agregar tema</h3>
+                    <span class="modal-subtitulo" id="subtitulo-modal-tema">Crea un nuevo tema dentro de este nivel.</span>
+                </div>
+                <button type="button" class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">×</button>
+            </div>
+            <form id="form-tema" method="POST" class="form-modal">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="campo">
+                    <label for="tema_titulo">Título del tema</label>
+                    <input type="text" id="tema_titulo" name="titulo" class="input-simple" maxlength="160" required placeholder="Ej. Tema 1: Saludos y presentaciones">
+                </div>
+                <div class="acciones-modal">
+                    <button type="button" class="btn-secundario" data-cerrar-modal>Cancelar</button>
+                    <button type="submit" class="btn-primario">Guardar tema</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Agregar / Editar video -->
+    <div id="modal-video" class="modal-fondo" hidden>
+        <div class="modal-tarjeta" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-video">
+            <div class="modal-cabecera">
+                <div>
+                    <h3 id="titulo-modal-video">Agregar video</h3>
+                    <span class="modal-subtitulo" id="subtitulo-modal-video"></span>
+                </div>
+                <button type="button" class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">×</button>
+            </div>
+            <form id="form-video" method="POST" enctype="multipart/form-data" class="form-modal" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="campo">
+                    <label for="video_titulo">Título del video</label>
+                    <input type="text" id="video_titulo" name="titulo" class="input-simple" maxlength="160" required placeholder="Ej. Las vocales">
+                </div>
+                <div class="campo">
+                    <span class="etiqueta-campo">Origen del video</span>
+                    <div class="opciones-fuente" role="radiogroup" aria-label="Origen del video">
+                        <label class="opcion-fuente">
+                            <input type="radio" name="video_fuente" value="url" checked>
+                            <span>Enlace web (YouTube, Drive o URL)</span>
+                        </label>
+                        <label class="opcion-fuente">
+                            <input type="radio" name="video_fuente" value="archivo">
+                            <span>Subir archivo (MP4, WEBM o MOV)</span>
+                        </label>
+                    </div>
+                    <div id="grupo-video-url" class="campo-fuente">
+                        <input type="text" id="video_url" name="video_leccion" class="input-simple" maxlength="500" placeholder="https://...">
+                        <small class="ayuda-campo">Pega un enlace de YouTube, Google Drive o una URL directa de video (.mp4).</small>
+                    </div>
+                    <div id="grupo-video-archivo" class="campo-fuente" hidden>
+                        <input type="file" id="video_archivo" name="video_archivo" class="input-simple input-archivo"
+                               accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" disabled>
+                        <small class="ayuda-campo">Formatos permitidos: MP4, WEBM o MOV.</small>
+                    </div>
+                    <div id="nota-video-actual" class="nota-video-actual" hidden></div>
+                </div>
+                <p id="error-video" class="error-inline" role="alert" aria-live="assertive"></p>
+                <div class="acciones-modal">
+                    <button type="button" class="btn-secundario" data-cerrar-modal>Cancelar</button>
+                    <button type="submit" class="btn-primario">Guardar video</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Selector de actividades del banco -->
+    <div id="modal-actividades" class="modal-fondo" hidden>
+        <div class="modal-tarjeta modal-ancho" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-actividades">
+            <div class="modal-cabecera">
+                <div>
+                    <h3 id="titulo-modal-actividades">Agregar actividades</h3>
+                    <span class="modal-subtitulo" id="subtitulo-modal-actividades"></span>
+                </div>
+                <button type="button" class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">×</button>
+            </div>
+            <form id="form-actividades" method="POST" class="form-modal">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="buscador-actividades">
+                    <label for="buscar-actividad" class="sr-only">Buscar actividad</label>
+                    <input type="search" id="buscar-actividad" class="input-simple" placeholder="Buscar actividad por nombre..." autocomplete="off">
+                </div>
+                <div id="lista-actividades" class="lista-busqueda"></div>
+                <p id="error-actividades" class="error-inline" role="alert"></p>
+                <a class="enlace-crear-actividad" href="{{ url_for('admin.gestionar_actividades', ver=1) }}" target="_blank" rel="noopener">
+                    + Crear una nueva actividad en el banco (abre en una pestaña nueva)
+                </a>
+                <div class="acciones-modal">
+                    <button type="button" class="btn-secundario" data-cerrar-modal>Cancelar</button>
+                    <button type="submit" id="btn-confirmar-actividades" class="btn-primario">Agregar a la secuencia</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de confirmación reutilizable -->
+    <div id="modal-confirmar" class="modal-fondo" hidden>
+        <div class="modal-tarjeta modal-confirmar" role="alertdialog" aria-modal="true" aria-labelledby="titulo-confirmar">
+            <div class="modal-cabecera">
+                <h3 id="titulo-confirmar">Confirmar eliminación</h3>
+                <button type="button" class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">×</button>
+            </div>
+            <p id="texto-confirmar" class="texto-confirmar"></p>
+            <div class="acciones-modal">
+                <button type="button" class="btn-secundario" data-cerrar-modal>Cancelar</button>
+                <button type="button" class="btn-peligro" id="btn-confirmar-accion">Sí, eliminar</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="application/json" id="datos-actividades">{{ actividades_json|tojson }}</script>
+    <script src="{{ url_for('static', filename='js/admin_niveles.js') }}"></script>
+</body>
+</html>

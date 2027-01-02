@@ -39,22 +39,20 @@
 
 {% block content %}
 <section class="resultado-wrap" aria-labelledby="titulo-resultado"
-         data-descripcion-pantalla="Estás en la pantalla de resultado {% if resultado_nivel %}del nivel {{ actividad.nivel }}{% else %}de la actividad {{ actividad.titulo }}{% endif %}. Obtuviste {{ correctas }} respuestas correctas de {{ total }}. Tu porcentaje fue {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }} en este módulo.{% else %}Todavía no ganas estrellas en este intento.{% endif %} {% if aprobado %}Aprobaste. Puedes ver tu porcentaje en la pantalla de niveles, volver a tus módulos o intentarlo otra vez.{% else %}No aprobaste todavía. Necesitas 80 por ciento para aprobar. Puedes intentarlo otra vez o volver a tus módulos.{% endif %}">
+         data-descripcion-pantalla="{% if contexto_accesible %}{{ contexto_accesible }}. {% endif %}Estás en la pantalla de resultado {% if es_actividad_final %}de la Actividad Final del nivel {{ nivel_numero }}{% else %}de la actividad {{ actividad.titulo }}{% endif %}. Obtuviste {{ correctas }} respuestas correctas de {{ total }}. Tu porcentaje fue {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }} en este módulo.{% else %}Todavía no ganas estrellas en este intento.{% endif %} {% if aprobado %}{% if es_actividad_final %}Aprobaste la Actividad Final y desbloqueaste el siguiente nivel.{% else %}Aprobaste.{% endif %}{% else %}{% if es_actividad_final %}No aprobaste la Actividad Final todavía. Necesitas {{ puntaje_minimo }} por ciento para aprobar. Tú puedes, debes intentar de nuevo la Actividad Final.{% else %}No aprobaste todavía. Necesitas {{ puntaje_minimo }} por ciento para aprobar. Puedes intentarlo otra vez o continuar.{% endif %}{% endif %}">
   <div class="tarjeta-resultado">
-    <h1 id="titulo-resultado" class="titulo-resultado">{% if resultado_nivel %}Resultado del nivel{% else %}Resultado de la actividad{% endif %}</h1>
-    <p class="detalle">
-      <strong>{% if resultado_nivel %}Nivel {{ actividad.nivel }}{% if resumen_nivel and resumen_nivel.nombre %} - {{ resumen_nivel.nombre }}{% endif %}{% else %}{{ actividad.titulo }}{% endif %}</strong>
-      · {{ actividad.modulo.nombre }}{% if not resultado_nivel %} · Nivel {{ actividad.nivel }}{% endif %}
-    </p>
-    {% if resultado_nivel %}
-      <p class="detalle">Completaste {{ total_en_nivel }} actividad{{ 'es' if total_en_nivel != 1 else '' }} del nivel.</p>
+    <h1 id="titulo-resultado" class="titulo-resultado">{% if es_actividad_final %}Resultado de la Actividad Final{% else %}Resultado de la actividad{% endif %}</h1>
+    {% if contexto_accesible %}
+    <p class="detalle contexto-resultado" aria-label="Ubicación en la ruta: {{ contexto_accesible }}">{{ contexto_accesible }}</p>
     {% endif %}
+    <p class="detalle">
+      <strong>{{ actividad.titulo }}</strong>
+      · {{ actividad.modulo.nombre }}{% if nivel_numero %} · Nivel {{ nivel_numero }}{% if resumen_nivel and resumen_nivel.nombre %} - {{ resumen_nivel.nombre }}{% endif %}{% endif %}{% if es_actividad_final %} · Actividad Final{% endif %}
+    </p>
 
     <p class="puntaje">{{ porcentaje|round(0)|int }}%</p>
     <p class="detalle">Respuestas correctas: {{ correctas }} de {{ total }}</p>
-    {% if not resultado_nivel %}
-      <p class="detalle">Intentos realizados: {{ intentos }}</p>
-    {% endif %}
+    <p class="detalle">Intentos realizados: {{ intentos }}</p>
 
     {% if estrellas_ganadas > 0 %}
     <p class="recompensa-resultado con-estrellas" data-descripcion="Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }} en este módulo.">
@@ -66,20 +64,48 @@
     </p>
     {% endif %}
 
-    {% if aprobado %}
-      <p class="detalle estado-aprobado">¡Aprobaste! Lograste el 80% o más.</p>
+    {% if es_actividad_final %}
+      {% if aprobado %}
+        <p class="detalle estado-aprobado">¡Aprobaste la Actividad Final! Lograste el {{ puntaje_minimo }}% o más y completaste el nivel {{ nivel_numero }}.</p>
+        {% if siguiente_nivel %}
+          <p class="detalle">Se desbloqueó el Nivel {{ siguiente_nivel.numero }}{% if siguiente_nivel.nombre %} - {{ siguiente_nivel.nombre }}{% endif %}. ¡Sigue con tu ruta!</p>
+        {% else %}
+          <p class="detalle">Completaste el último nivel disponible de {{ actividad.modulo.nombre }}.</p>
+        {% endif %}
+      {% else %}
+        <p class="detalle estado-no-aprobado">Aún no apruebas la Actividad Final. Necesitas {{ puntaje_minimo }}% o más. ¡Tú puedes! Revisa con calma y vuelve a intentar la Actividad Final para completar el nivel y desbloquear el siguiente.</p>
+      {% endif %}
     {% else %}
-      <p class="detalle estado-no-aprobado">Aún no apruebas. Necesitas 80% o más. ¡Tú puedes intentarlo otra vez!</p>
+      {% if aprobado %}
+        <p class="detalle estado-aprobado">¡Aprobaste! Lograste el {{ puntaje_minimo }}% o más.</p>
+      {% else %}
+        <p class="detalle estado-no-aprobado">Aún no apruebas. Necesitas {{ puntaje_minimo }}% o más. ¡Tú puedes intentarlo otra vez!</p>
+      {% endif %}
     {% endif %}
 
     <div class="acciones-resultado">
-      {% if resultado_nivel %}
-        <a class="btn-panel btn-panel-principal" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=actividad.modulo.id, nivel=actividad.nivel) }}" data-descripcion="Intentar el nivel otra vez.">Intentar otra vez</a>
+      {% if es_actividad_final %}
+        {% if aprobado %}
+          {% if siguiente_nivel %}
+            <a class="btn-panel btn-panel-principal btn-continuar" href="{{ url_for('estudiante.iniciar_actividades', modulo_id=actividad.modulo.id, nivel=siguiente_nivel.numero) }}" data-descripcion="Ir al siguiente nivel desbloqueado, directo a su primer paso.">Ir al siguiente nivel</a>
+          {% else %}
+            <a class="btn-panel btn-panel-principal btn-continuar" href="{{ url_for('estudiante.panel') }}" data-descripcion="Volver a la selección de módulos.">Volver a mis módulos</a>
+          {% endif %}
+          <a class="btn-panel" href="{{ url_for('estudiante.ver_niveles', modulo_id=actividad.modulo.id) }}" data-descripcion="Ver los niveles del módulo y el porcentaje obtenido.">Ver niveles</a>
+        {% else %}
+          <a class="btn-panel btn-panel-principal btn-continuar" href="{{ url_for('estudiante.ver_actividad', actividad_id=actividad.id, secuencia=1) }}" data-descripcion="Intentar de nuevo la Actividad Final.">Reintentar Actividad Final</a>
+          <a class="btn-panel" href="{{ url_for('estudiante.ver_niveles', modulo_id=actividad.modulo.id) }}" data-descripcion="Ver los niveles del módulo y el porcentaje obtenido.">Ver niveles</a>
+        {% endif %}
       {% else %}
-        <a class="btn-panel btn-panel-principal" href="{{ url_for('estudiante.ver_actividad', actividad_id=actividad.id) }}" data-descripcion="Intentar la actividad otra vez.">Intentar otra vez</a>
+        {% if siguiente_url %}
+          <a class="btn-panel btn-panel-principal btn-continuar" href="{{ siguiente_url }}" data-descripcion="Continuar con el siguiente paso de la ruta.">Continuar</a>
+        {% else %}
+          <a class="btn-panel btn-panel-principal btn-continuar" href="{{ url_for('estudiante.ver_niveles', modulo_id=actividad.modulo.id) }}" data-descripcion="Continuar y ver los niveles del módulo.">Continuar</a>
+        {% endif %}
+        <a class="btn-panel" href="{{ url_for('estudiante.ver_actividad', actividad_id=actividad.id, secuencia=1) }}" data-descripcion="Intentar la actividad otra vez.">Reintentar actividad</a>
+        <a class="btn-panel" href="{{ url_for('estudiante.ver_niveles', modulo_id=actividad.modulo.id) }}" data-descripcion="Ver los niveles del módulo y el porcentaje obtenido.">Ver niveles</a>
       {% endif %}
       <a class="btn-panel" href="{{ url_for('estudiante.panel') }}" data-descripcion="Volver al panel de estudiante.">Volver a mis módulos</a>
-      <a class="btn-panel" href="{{ url_for('estudiante.ver_niveles', modulo_id=actividad.modulo.id) }}" data-descripcion="Ver los niveles del módulo y el porcentaje obtenido.">Ver niveles</a>
     </div>
   </div>
 </section>
@@ -145,7 +171,7 @@
     if (typeof hablar !== 'function') return;
 
     const cantidadEstrellas = {{ estrellas_ganadas|default(0) }};
-    const textoResultado = `Resultado. Sacaste {{ correctas }} de {{ total }} respuestas correctas. Tu porcentaje es {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }}.{% else %}Todavía no ganas estrellas. Prueba otra vez para coleccionarlas.{% endif %} {% if aprobado %}Aprobaste.{% else %}Aún no aprobaste. Puedes intentarlo otra vez.{% endif %}`;
+    const textoResultado = `Resultado. Sacaste {{ correctas }} de {{ total }} respuestas correctas. Tu porcentaje es {{ porcentaje|round(0)|int }} por ciento. {% if estrellas_ganadas > 0 %}Ganaste {{ texto_estrellas }} y una medalla de {{ medalla_ganada }}. Llevas {{ texto_coleccion }}.{% else %}Todavía no ganas estrellas. Prueba otra vez para coleccionarlas.{% endif %} {% if aprobado %}{% if es_actividad_final %}Aprobaste la Actividad Final y desbloqueaste el siguiente nivel.{% else %}Aprobaste.{% endif %}{% else %}{% if es_actividad_final %}Aún no aprobaste la Actividad Final. Tú puedes. Debes intentar de nuevo la Actividad Final.{% else %}Aún no aprobaste. Puedes intentarlo otra vez.{% endif %}{% endif %}`;
 
     setTimeout(() => {
       emitirAplausos();

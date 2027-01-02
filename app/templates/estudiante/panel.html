@@ -31,7 +31,7 @@
 {% block content %}
 {% set total_modulos = modulos|length %}
 <section class="contenedor-inicio{% if total_modulos >= 3 %} contenedor-inicio-compacto{% endif %}" aria-labelledby="titulo-modulos"
-         data-descripcion-pantalla="Te encuentras en la pantalla de seleccion de modulos. En el centro tienes los botones de los modulos disponibles, por ejemplo Espanol y Matematicas. Al elegir un modulo veras primero sus niveles; dentro de cada nivel esta el video y luego las actividades. Mas abajo esta el boton Cerrar sesion. En la parte inferior se encuentra la barra de accesibilidad con cuatro botones de izquierda a derecha: Volumen, Velocidad de voz, Tamano del texto y Comandos de voz.">
+         data-descripcion-pantalla="Te encuentras en la pantalla de seleccion de modulos. En el centro tienes los botones de los modulos disponibles, por ejemplo Espanol y Matematicas. Al elegir un modulo veras primero sus niveles en orden; dentro de cada nivel recorrerás sus temas con videos y actividades intercalados, y al final la Actividad Final que debes aprobar para desbloquear el siguiente nivel. Mas abajo esta el boton Cerrar sesion. En la parte inferior se encuentra la barra de accesibilidad con cuatro botones de izquierda a derecha: Volumen, Velocidad de voz, Tamano del texto y Comandos de voz.">
     <header class="encabezado-inicio">
         <div class="pildora-titulo" data-descripcion="Hola {{ session.get('nombre', 'estudiante') }}. Bienvenido a tu espacio de aprendizaje.">
             <h1 id="titulo-modulos">Hola, {{ session.get('nombre', 'estudiante') }}</h1>
@@ -45,7 +45,7 @@
     <div class="grid-roles{% if total_modulos >= 3 %} grid-roles-compacto{% endif %}" role="group" aria-label="Modulos disponibles">
         {% for modulo in modulos %}
         <a href="{{ url_for('estudiante.ver_niveles', modulo_id=modulo.id) }}" class="tarjeta-rol"
-           data-descripcion="Modulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }} Al elegirlo verás primero sus niveles."
+           data-descripcion="Modulo {{ modulo.nombre }}. {{ modulo.descripcion_audio }} Al elegirlo verás primero sus niveles y la ruta de videos y actividades de cada uno."
            aria-label="Módulo {{ modulo.nombre }}">
             <div class="icono-rol" aria-hidden="true">
                 {% if modulo.imagen %}

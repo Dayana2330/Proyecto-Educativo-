@@ -4,16 +4,27 @@ import uuid
 from functools import wraps
 from pathlib import Path
 
-from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy import or_
 from werkzeug.utils import secure_filename
 
 from app.config import Config
 from app.extensions import db
-from app.models import Actividad, Administrador, Estudiante, Modulo, Nivel
+from app.models import Actividad, Administrador, Estudiante, Modulo, Nivel, Tema, TemaItem
 from app.seguridad import normalizar_nombre, rol_requerido
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+
+@admin_bp.after_request
+def _evitar_cache_panel_admin(respuesta):
+    """El panel admin siempre debe mostrar los datos recién guardados."""
+    if respuesta.mimetype == "text/html":
+        respuesta.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        respuesta.headers["Pragma"] = "no-cache"
+        respuesta.headers["Expires"] = "0"
+    return respuesta
+
 
 login_admin_requerido = rol_requerido("admin")
 
@@ -578,6 +589,7 @@ def editar_modulo(modulo_id):
         flash('Ya existe otro m?dulo con ese nombre.', 'error')
         return redirect(url_for('admin.gestionar_modulos', ver=1, q=busqueda))
 
+    eliminar_imagen = (request.form.get('eliminar_imagen') or '').strip().lower() in {'1', 'true', 'on', 'si', 'sí'}
     imagen, error_imagen = _guardar_imagen_modulo(archivo_imagen)
     if error_imagen:
         flash(error_imagen, 'error')
@@ -585,6 +597,9 @@ def editar_modulo(modulo_id):
     if imagen:
         _eliminar_imagen_modulo(modulo.imagen)
         modulo.imagen = imagen
+    elif eliminar_imagen and modulo.imagen:
+        _eliminar_imagen_modulo(modulo.imagen)
+        modulo.imagen = None
 
     modulo.nombre = nombre
     modulo.descripcion_audio = descripcion_audio
@@ -737,62 +752,234 @@ def editar_actividad(actividad_id):
 
 
 NIVELES_BASE = {
-    1: {'nombre': 'Basico', 'color': '#2f8e36', 'descripcion': 'Nivel inicial: conceptos base y primeros ejercicios.'},
-    2: {'nombre': 'Intermedio', 'color': '#e46b11', 'descripcion': 'Nivel medio: refuerzo y mayor dificultad.'},
-    3: {'nombre': 'Avanzado', 'color': '#5d34a8', 'descripcion': 'Nivel final: retos y aplicacion de lo aprendido.'},
+    1: {'nombre': 'Básico', 'descripcion': 'Nivel inicial: conceptos base y primeros ejercicios.'},
+    2: {'nombre': 'Intermedio', 'descripcion': 'Nivel medio: refuerzo y mayor dificultad.'},
+    3: {'nombre': 'Avanzado', 'descripcion': 'Nivel final: retos y aplicación de lo aprendido.'},
 }
 
-def _asegurar_niveles_modulo(modulo_id: int):
-    existentes = {n.numero for n in Nivel.query.filter_by(modulo_id=modulo_id).all()}
-    for numero, info in NIVELES_BASE.items():
-        if numero not in existentes:
-            db.session.add(Nivel(modulo_id=modulo_id, numero=numero, nombre=info['nombre']))
-    if len(existentes) < 3:
-        db.session.commit()
+
+# ---------------------------------------------------------------------------
+# NIVELES: constructores de rutas (temas, secuencia y actividad final)
+# ---------------------------------------------------------------------------
+def _siguiente_orden_nivel(modulo_id: int) -> int:
+    max_orden = (
+        db.session.query(db.func.max(Nivel.orden))
+        .filter(Nivel.modulo_id == modulo_id)
+        .scalar()
+        or 0
+    )
+    return int(max_orden) + 1
 
 
-def _contexto_niveles(modulo_id=None, busqueda=''):
-    consulta_modulos = Modulo.query
-    if busqueda:
-        consulta_modulos = consulta_modulos.filter(Modulo.nombre.ilike(f'%{busqueda}%'))
-    modulos = consulta_modulos.order_by(Modulo.nombre.asc()).all()
-    modulo_seleccionado = Modulo.query.get(modulo_id) if modulo_id else (modulos[0] if modulos else None)
+def _siguiente_orden_tema(nivel_id: int) -> int:
+    max_orden = (
+        db.session.query(db.func.max(Tema.orden)).filter(Tema.nivel_id == nivel_id).scalar()
+        or 0
+    )
+    return int(max_orden) + 1
 
-    resumen = []
-    disponibles = []
-    if modulo_seleccionado:
-        _asegurar_niveles_modulo(modulo_seleccionado.id)
-        niveles_db = Nivel.query.filter_by(modulo_id=modulo_seleccionado.id).order_by(Nivel.numero.asc()).all()
-        actividades = (
-            Actividad.query.filter_by(modulo_id=modulo_seleccionado.id)
-            .order_by(Actividad.nivel.asc(), Actividad.orden.asc(), Actividad.id.asc())
+
+def _siguiente_orden_item(tema_id: int) -> int:
+    max_orden = (
+        db.session.query(db.func.max(TemaItem.orden)).filter(TemaItem.tema_id == tema_id).scalar()
+        or 0
+    )
+    return int(max_orden) + 1
+
+
+def _resumen_nivel_admin(nivel: Nivel) -> dict:
+    temas = sorted(nivel.temas or [], key=lambda t: (t.orden or 0, t.id))
+    videos = 0
+    actividades_ids = set()
+    for tema in temas:
+        for item in tema.items:
+            if item.tipo == 'video':
+                videos += 1
+            elif item.tipo == 'actividad' and item.actividad_id:
+                actividades_ids.add(item.actividad_id)
+    final = nivel.actividad_final
+    if final is not None:
+        actividades_ids.discard(final.id)
+    # Actividades legadas asignadas desde el banco con el campo Actividad.nivel.
+    legadas = Actividad.query.filter_by(
+        modulo_id=nivel.modulo_id, nivel=nivel.numero, activo=True
+    ).all()
+    for act in legadas:
+        if final is None or act.id != final.id:
+            actividades_ids.add(act.id)
+    return {
+        'temas_count': len(temas),
+        'videos_count': videos,
+        'actividades_count': len(actividades_ids),
+        'tiene_actividad_final': final is not None,
+        'actividad_final': final,
+    }
+
+
+def _ordenar_niveles_modulo(modulo_id: int):
+    niveles = (
+        Nivel.query.filter_by(modulo_id=modulo_id)
+        .order_by(Nivel.orden.asc(), Nivel.numero.asc(), Nivel.id.asc())
+        .all()
+    )
+    for idx, nivel in enumerate(niveles, start=1):
+        nivel.orden = idx
+    return niveles
+
+
+def _reordenar_temas_nivel(nivel_id: int):
+    temas = (
+        Tema.query.filter_by(nivel_id=nivel_id)
+        .order_by(Tema.orden.asc(), Tema.id.asc())
+        .all()
+    )
+    for idx, tema in enumerate(temas, start=1):
+        tema.orden = idx
+    return temas
+
+
+def _reordenar_items_tema(tema_id: int):
+    items = (
+        TemaItem.query.filter_by(tema_id=tema_id)
+        .order_by(TemaItem.orden.asc(), TemaItem.id.asc())
+        .all()
+    )
+    for idx, item in enumerate(items, start=1):
+        item.orden = idx
+    return items
+
+
+def _reordenar_por_ids(modelo, ids_recibidos, campo_padre=None, padre_id=None):
+    if not isinstance(ids_recibidos, list) or not ids_recibidos:
+        return False
+    try:
+        ids = [int(x) for x in ids_recibidos]
+    except (TypeError, ValueError):
+        return False
+    items = modelo.query.filter(modelo.id.in_(ids)).all()
+    if campo_padre is not None:
+        items = [i for i in items if getattr(i, campo_padre) == padre_id]
+    if not items:
+        return False
+    por_id = {i.id: i for i in items}
+    ordenados = []
+    for id_ in ids:
+        if id_ in por_id and por_id[id_] not in ordenados:
+            ordenados.append(por_id[id_])
+    for item in items:
+        if item not in ordenados:
+            ordenados.append(item)
+    for idx, item in enumerate(ordenados, start=1):
+        item.orden = idx
+    return True
+
+
+def _actividad_en_temas_modulo(actividad_id: int, modulo_id: int) -> bool:
+    """Indica si una actividad sigue formando parte de la secuencia de algún nivel."""
+    return (
+        TemaItem.query.join(Tema, TemaItem.tema_id == Tema.id)
+        .join(Nivel, Tema.nivel_id == Nivel.id)
+        .filter(
+            TemaItem.tipo == 'actividad',
+            TemaItem.actividad_id == actividad_id,
+            Nivel.modulo_id == modulo_id,
+        )
+        .first()
+        is not None
+    )
+
+
+def _limpiar_actividad_legada_si_suelta(actividad_id: int, modulo_id: int, numero: int) -> None:
+    """Quita el nivel legado de una actividad que ya no está en la secuencia.
+
+    No toca actividades legadas que nunca se agregaron a un tema (por ejemplo,
+    creadas desde el banco de actividades): esas siguen funcionando como
+    respaldo hasta que el administrador las agregue a la secuencia.
+    """
+    if _actividad_en_temas_modulo(actividad_id, modulo_id):
+        return
+    actividad = db.session.get(Actividad, actividad_id)
+    if actividad is not None and actividad.nivel == numero:
+        actividad.nivel = None
+        actividad.orden = 0
+
+
+def _sincronizar_actividades_nivel(nivel_id: int) -> None:
+    """Alinea el campo legado Actividad.nivel/orden con la secuencia de temas."""
+    nivel = Nivel.query.get(nivel_id)
+    if not nivel:
+        return
+    modulo_id = nivel.modulo_id
+    numero = nivel.numero
+    actividades_modulo = Actividad.query.filter_by(modulo_id=modulo_id).all()
+    mapa = {a.id: a for a in actividades_modulo}
+    temas = (
+        Tema.query.filter_by(nivel_id=nivel_id)
+        .order_by(Tema.orden.asc(), Tema.id.asc())
+        .all()
+    )
+    orden = 0
+    vistos = set()
+    for tema in temas:
+        items = (
+            TemaItem.query.filter_by(tema_id=tema.id)
+            .order_by(TemaItem.orden.asc(), TemaItem.id.asc())
             .all()
         )
-        disponibles = [a for a in actividades if a.nivel is None]
-        numeros = [n.numero for n in niveles_db]
-        # incluir niveles que existan en actividades pero no en tabla (compatibilidad)
-        for a in actividades:
-            if a.nivel is not None and int(a.nivel) not in numeros:
-                numeros.append(int(a.nivel))
-        for numero in sorted(set(numeros)):
-            nivel_db = next((n for n in niveles_db if n.numero == numero), None)
-            base = NIVELES_BASE.get(numero, {})
-            acts = [a for a in actividades if a.nivel is not None and int(a.nivel) == numero]
-            acts.sort(key=lambda x: ((x.orden or 0), x.id))
-            resumen.append({
-                'id': nivel_db.id if nivel_db else None,
-                'numero': numero,
-                'nombre': (nivel_db.nombre if nivel_db else base.get('nombre') or f'Nivel {numero}'),
-                'color': base.get('color', '#1D569E'),
-                'descripcion': base.get('descripcion', 'Nivel personalizado para este m?dulo.'),
-                'video_leccion': (nivel_db.video_leccion if nivel_db else None),
-                'total': len(acts),
-                'activas': sum(1 for a in acts if a.activo),
-                'inactivas': sum(1 for a in acts if not a.activo),
-                'actividades': acts,
-            })
+        for item in items:
+            if item.tipo == 'actividad' and item.actividad_id in mapa and item.actividad_id not in vistos:
+                orden += 1
+                mapa[item.actividad_id].nivel = numero
+                mapa[item.actividad_id].orden = orden
+                vistos.add(item.actividad_id)
 
-    return modulos, modulo_seleccionado, resumen, disponibles
+
+def _video_desde_formulario(requerido: bool = True):
+    fuente = (request.form.get('video_fuente') or 'url').strip().lower()
+    url = (request.form.get('video_leccion') or '').strip()
+    archivo = request.files.get('video_archivo')
+    if fuente == 'archivo':
+        if archivo and archivo.filename:
+            nombre, error = _guardar_video_modulo(archivo)
+            return nombre, error
+        if requerido:
+            return None, 'Selecciona un archivo de video (MP4, WEBM o MOV).'
+        return None, None
+    if not url:
+        if requerido:
+            return None, 'Pega un enlace de video válido (YouTube, Google Drive o URL .mp4).'
+        return None, None
+    if len(url) > 500:
+        return None, 'El enlace del video es demasiado largo (máximo 500 caracteres).'
+    if not re.match(r'^https?://', url, re.IGNORECASE):
+        return None, 'El enlace del video debe comenzar con http:// o https://.'
+    return url, None
+
+
+def _actualizar_video_item(item: TemaItem):
+    """Actualiza el video de un TemaItem. Devuelve mensaje de error o None."""
+    fuente = (request.form.get('video_fuente') or 'url').strip().lower()
+    if fuente == 'archivo':
+        archivo = request.files.get('video_archivo')
+        if archivo and archivo.filename:
+            nombre, error = _guardar_video_modulo(archivo)
+            if error:
+                return error
+            _eliminar_video_modulo(item.video_url)
+            item.video_url = nombre
+        # sin archivo nuevo se conserva el video actual
+        return None
+    url = (request.form.get('video_leccion') or '').strip()
+    if not url:
+        return 'Pega un enlace de video válido (YouTube, Google Drive o URL .mp4).'
+    if len(url) > 500:
+        return 'El enlace del video es demasiado largo (máximo 500 caracteres).'
+    if not re.match(r'^https?://', url, re.IGNORECASE):
+        return 'El enlace del video debe comenzar con http:// o https://.'
+    if url != (item.video_url or ''):
+        _eliminar_video_modulo(item.video_url)
+        item.video_url = url
+    return None
 
 
 @admin_bp.route('/niveles')
@@ -801,30 +988,46 @@ def _contexto_niveles(modulo_id=None, busqueda=''):
 def gestionar_niveles():
     busqueda = (request.args.get('q') or '').strip()
     modulo_id = request.args.get('modulo_id', type=int)
-    modulos, modulo_seleccionado, resumen, disponibles = _contexto_niveles(modulo_id, busqueda)
+    consulta = Modulo.query
+    if busqueda:
+        consulta = consulta.filter(Modulo.nombre.ilike(f'%{busqueda}%'))
+    modulos = consulta.order_by(Modulo.nombre.asc()).all()
+    modulo_seleccionado = Modulo.query.get(modulo_id) if modulo_id else (modulos[0] if modulos else None)
+
+    niveles = []
+    siguiente_numero = 1
+    if modulo_seleccionado:
+        niveles_db = (
+            Nivel.query.filter_by(modulo_id=modulo_seleccionado.id)
+            .order_by(Nivel.orden.asc(), Nivel.numero.asc(), Nivel.id.asc())
+            .all()
+        )
+        for nivel in niveles_db:
+            resumen = _resumen_nivel_admin(nivel)
+            niveles.append({
+                'id': nivel.id,
+                'numero': nivel.numero,
+                'nombre': nivel.nombre,
+                'descripcion': nivel.descripcion or '',
+                'temas_count': resumen['temas_count'],
+                'actividades_count': resumen['actividades_count'],
+                'tiene_actividad_final': resumen['tiene_actividad_final'],
+                'actividad_final': resumen['actividad_final'],
+            })
+        existentes = {n['numero'] for n in niveles}
+        for numero in range(1, 11):
+            if numero not in existentes:
+                siguiente_numero = numero
+                break
+
     return render_template(
         'admin/niveles.html',
         modulos=modulos,
         modulo_seleccionado=modulo_seleccionado,
-        resumen=resumen,
-        disponibles=disponibles,
+        niveles=niveles,
         busqueda=busqueda,
+        siguiente_numero=siguiente_numero,
     )
-
-
-def _resolver_video_form(prefix=''):
-    fuente = (request.form.get(f'{prefix}video_fuente') or 'url').strip().lower()
-    url = (request.form.get(f'{prefix}video_leccion') or '').strip()
-    archivo = request.files.get(f'{prefix}video_archivo')
-    quitar = request.form.get(f'{prefix}quitar_video') == '1'
-    if fuente == 'archivo':
-        if archivo and archivo.filename:
-            nombre, error = _guardar_video_modulo(archivo)
-            return nombre, error, True
-        if quitar:
-            return None, None, True
-        return None, None, False  # conservar
-    return (url or None), None, True
 
 
 @admin_bp.route('/niveles/crear', methods=['POST'])
@@ -834,36 +1037,36 @@ def crear_nivel():
     modulo_id = request.form.get('modulo_id', type=int)
     numero = _entero_en_rango(request.form.get('numero'), 1, 10, 0)
     nombre = (request.form.get('nombre') or '').strip()
-    busqueda = (request.form.get('q') or '').strip()
+    descripcion = (request.form.get('descripcion') or '').strip()
     modulo = Modulo.query.get(modulo_id) if modulo_id else None
 
     if not modulo:
-        flash('Selecciona un m?dulo v?lido.', 'error')
-        return redirect(url_for('admin.gestionar_niveles', q=busqueda))
+        flash('Selecciona un módulo válido.', 'error')
+        return redirect(url_for('admin.gestionar_niveles'))
     if numero < 1:
-        flash('El n?mero de nivel debe estar entre 1 y 10.', 'error')
-        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
+        flash('El número de nivel debe estar entre 1 y 10.', 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id))
     if not nombre:
-        nombre = NIVELES_BASE.get(numero, {}).get('nombre') or f'Nivel {numero}'
-
-    video_valor, error_video, reemplazo_video = _resolver_video_form()
-    if error_video:
-        flash(error_video, 'error')
-        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
+        flash('El nombre del nivel es obligatorio.', 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id))
 
     existente = Nivel.query.filter_by(modulo_id=modulo.id, numero=numero).first()
     if existente:
-        existente.nombre = nombre
-        if reemplazo_video:
-            _eliminar_video_modulo(existente.video_leccion)
-            existente.video_leccion = video_valor
-        db.session.commit()
-        flash(f'El nivel {numero} de "{modulo.nombre}" fue actualizado.', 'exito')
-    else:
-        db.session.add(Nivel(modulo_id=modulo.id, numero=numero, nombre=nombre, video_leccion=(video_valor if reemplazo_video else None)))
-        db.session.commit()
-        flash(f'Nivel {numero} "{nombre}" creado en "{modulo.nombre}".', 'exito')
-    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
+        flash(f'Ya existe un nivel con el número {numero} en "{modulo.nombre}".', 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id))
+
+    base = NIVELES_BASE.get(numero, {})
+    db.session.add(Nivel(
+        modulo_id=modulo.id,
+        numero=numero,
+        nombre=nombre[:80],
+        descripcion=(descripcion or base.get('descripcion') or '')[:300] or None,
+        orden=_siguiente_orden_nivel(modulo.id),
+        puntaje_minimo_aprobacion=80,
+    ))
+    db.session.commit()
+    flash(f'Nivel {numero} "{nombre[:80]}" creado correctamente.', 'exito')
+    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id))
 
 
 @admin_bp.route('/niveles/<int:nivel_id>/editar', methods=['POST'])
@@ -871,104 +1074,457 @@ def crear_nivel():
 @permiso_requerido('actividades')
 def editar_nivel(nivel_id):
     nivel = Nivel.query.get_or_404(nivel_id)
-    modulo_id = request.form.get('modulo_id', type=int) or nivel.modulo_id
-    busqueda = (request.form.get('q') or '').strip()
     nombre = (request.form.get('nombre') or '').strip()
+    descripcion = (request.form.get('descripcion') or '').strip()
 
     if not nombre:
-        nombre = NIVELES_BASE.get(nivel.numero, {}).get('nombre') or f'Nivel {nivel.numero}'
+        flash('El nombre del nivel es obligatorio.', 'error')
+        return redirect(url_for('admin.gestionar_niveles', modulo_id=nivel.modulo_id))
 
-    video_valor, error_video, reemplazo_video = _resolver_video_form()
-    if error_video:
-        flash(error_video, 'error')
-        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
-
-    nivel.nombre = nombre
-    if reemplazo_video:
-        _eliminar_video_modulo(nivel.video_leccion)
-        nivel.video_leccion = video_valor
+    nivel.nombre = nombre[:80]
+    nivel.descripcion = descripcion[:300] or None
     db.session.commit()
-    flash(f'Nivel {nivel.numero} actualizado.', 'exito')
-    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
+    flash(f'Información del nivel {nivel.numero} actualizada.', 'exito')
+    return redirect(url_for('admin.gestionar_niveles', modulo_id=nivel.modulo_id))
 
 
-@admin_bp.route('/niveles/asignar', methods=['POST'])
+@admin_bp.route('/niveles/<int:nivel_id>/eliminar', methods=['POST'])
 @login_admin_requerido
 @permiso_requerido('actividades')
-def asignar_actividades_nivel():
-    modulo_id = request.form.get('modulo_id', type=int)
-    nivel_numero = _entero_en_rango(request.form.get('nivel_numero'), 1, 10, 0)
-    actividad_ids = request.form.getlist('actividad_ids', type=int)
-    busqueda = (request.form.get('q') or '').strip()
-    modulo = Modulo.query.get(modulo_id) if modulo_id else None
+def eliminar_nivel(nivel_id):
+    nivel = Nivel.query.get_or_404(nivel_id)
+    modulo_id = nivel.modulo_id
+    numero = nivel.numero
+    nombre = nivel.nombre
 
-    if not modulo or nivel_numero < 1:
-        flash('Selecciona un módulo y un nivel válidos.', 'error')
-        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
-    if not actividad_ids:
-        flash('Selecciona al menos una actividad disponible para asignar.', 'error')
-        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
-
-    _asegurar_niveles_modulo(modulo.id)
-    max_orden = db.session.query(db.func.max(Actividad.orden)).filter_by(modulo_id=modulo.id, nivel=nivel_numero).scalar() or 0
-    asignadas = 0
-    for aid in actividad_ids:
-        act = Actividad.query.filter_by(id=aid, modulo_id=modulo.id).first()
-        if act:
-            max_orden += 1
-            act.nivel = nivel_numero
-            act.orden = max_orden
-            asignadas += 1
+    # Las actividades vuelven al banco (sin nivel asignado).
+    actividades = Actividad.query.filter_by(modulo_id=modulo_id, nivel=numero).all()
+    for act in actividades:
+        act.nivel = None
+        act.orden = 0
+    # Eliminar archivos de video locales de la secuencia del nivel.
+    for tema in list(nivel.temas):
+        for item in list(tema.items):
+            if item.tipo == 'video':
+                _eliminar_video_modulo(item.video_url)
+    db.session.delete(nivel)
     db.session.commit()
-    flash(f'{asignadas} actividad(es) asignada(s) al nivel {nivel_numero}.', 'exito')
-    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo.id, q=busqueda))
+    _ordenar_niveles_modulo(modulo_id)
+    db.session.commit()
+    flash(f'Nivel {numero} "{nombre}" eliminado.', 'exito')
+    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id))
 
 
-@admin_bp.route('/niveles/quitar', methods=['POST'])
+@admin_bp.route('/niveles/<int:nivel_id>/mover', methods=['POST'])
 @login_admin_requerido
 @permiso_requerido('actividades')
-def quitar_actividad_nivel():
-    actividad_id = request.form.get('actividad_id', type=int)
-    modulo_id = request.form.get('modulo_id', type=int)
-    busqueda = (request.form.get('q') or '').strip()
-    act = Actividad.query.get(actividad_id) if actividad_id else None
-    if not act:
-        flash('Actividad no encontrada.', 'error')
-        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
-    act.nivel = None
-    act.orden = 0
-    db.session.commit()
-    flash(f'La actividad "{act.titulo}" se quit? del nivel y qued? disponible.', 'exito')
-    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id or act.modulo_id, q=busqueda))
-
-
-@admin_bp.route('/niveles/mover', methods=['POST'])
-@login_admin_requerido
-@permiso_requerido('actividades')
-def mover_actividad_nivel():
-    actividad_id = request.form.get('actividad_id', type=int)
+def mover_nivel(nivel_id):
+    nivel = Nivel.query.get_or_404(nivel_id)
     direccion = (request.form.get('direccion') or '').strip()
-    modulo_id = request.form.get('modulo_id', type=int)
-    busqueda = (request.form.get('q') or '').strip()
-    act = Actividad.query.get(actividad_id) if actividad_id else None
-    if not act or act.nivel is None:
-        flash('No se pudo mover la actividad.', 'error')
-        return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id, q=busqueda))
+    niveles = _ordenar_niveles_modulo(nivel.modulo_id)
+    idx = next((i for i, n in enumerate(niveles) if n.id == nivel.id), None)
+    if idx is not None:
+        if direccion == 'subir' and idx > 0:
+            niveles[idx].orden, niveles[idx - 1].orden = niveles[idx - 1].orden, niveles[idx].orden
+        elif direccion == 'bajar' and idx < len(niveles) - 1:
+            niveles[idx].orden, niveles[idx + 1].orden = niveles[idx + 1].orden, niveles[idx].orden
+    db.session.commit()
+    flash('Orden de niveles actualizado.', 'exito')
+    return redirect(url_for('admin.gestionar_niveles', modulo_id=nivel.modulo_id))
 
-    actividades = (
-        Actividad.query.filter_by(modulo_id=act.modulo_id, nivel=act.nivel)
-        .order_by(Actividad.orden.asc(), Actividad.id.asc())
+
+@admin_bp.route('/niveles/reordenar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def reordenar_niveles():
+    payload = request.get_json(silent=True) or {}
+    try:
+        modulo_id = int(payload.get('modulo_id'))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error='Módulo inválido.'), 400
+    modulo = Modulo.query.get(modulo_id)
+    if not modulo:
+        return jsonify(ok=False, error='Módulo no encontrado.'), 404
+    if not _reordenar_por_ids(Nivel, payload.get('orden'), campo_padre='modulo_id', padre_id=modulo_id):
+        return jsonify(ok=False, error='No se pudo guardar el orden de los niveles.'), 400
+    db.session.commit()
+    return jsonify(ok=True)
+
+
+@admin_bp.route('/niveles/<int:nivel_id>/contenido')
+@login_admin_requerido
+@permiso_requerido('actividades')
+def nivel_contenido(nivel_id):
+    nivel = Nivel.query.get_or_404(nivel_id)
+    modulo = nivel.modulo
+    temas = (
+        Tema.query.filter_by(nivel_id=nivel.id)
+        .order_by(Tema.orden.asc(), Tema.id.asc())
         .all()
     )
-    # normalizar orden
-    for idx, a in enumerate(actividades, start=1):
-        a.orden = idx
-    ids = [a.id for a in actividades]
-    if act.id in ids:
-        i = ids.index(act.id)
-        if direccion == 'subir' and i > 0:
-            actividades[i].orden, actividades[i - 1].orden = actividades[i - 1].orden, actividades[i].orden
-        elif direccion == 'bajar' and i < len(actividades) - 1:
-            actividades[i].orden, actividades[i + 1].orden = actividades[i + 1].orden, actividades[i].orden
+    usadas_modulo = sorted({
+        item.actividad_id
+        for item in TemaItem.query.join(Tema, TemaItem.tema_id == Tema.id)
+        .join(Nivel, Tema.nivel_id == Nivel.id)
+        .filter(
+            TemaItem.tipo == 'actividad',
+            TemaItem.actividad_id.isnot(None),
+            Nivel.modulo_id == modulo.id,
+        )
+        .all()
+    })
+    temas_data = []
+    for tema in temas:
+        items = (
+            TemaItem.query.filter_by(tema_id=tema.id)
+            .order_by(TemaItem.orden.asc(), TemaItem.id.asc())
+            .all()
+        )
+        temas_data.append({
+            'obj': tema,
+            'id': tema.id,
+            'titulo': tema.titulo,
+            'orden': tema.orden,
+            'items': items,
+            'videos_count': sum(1 for i in items if i.tipo == 'video'),
+            'actividades_count': sum(1 for i in items if i.tipo == 'actividad' and i.actividad_id),
+            'usadas_modulo': usadas_modulo,
+        })
+    actividades_banco = (
+        Actividad.query.filter_by(modulo_id=modulo.id)
+        .order_by(Actividad.titulo.asc(), Actividad.id.asc())
+        .all()
+    )
+    actividades_json = []
+    for act in actividades_banco:
+        preguntas = act.preguntas if isinstance(act.preguntas, list) else []
+        actividades_json.append({
+            'id': act.id,
+            'titulo': act.titulo,
+            'nivel_texto': f'Nivel {act.nivel}' if act.nivel is not None else 'Sin nivel asignado',
+            'preguntas': len([p for p in preguntas if isinstance(p, dict)]),
+            'activo': bool(act.activo),
+        })
+    abrir_tema_id = request.args.get('abrir', type=int)
+    return render_template(
+        'admin/nivel_contenido.html',
+        nivel=nivel,
+        modulo=modulo,
+        temas=temas_data,
+        actividades_banco=actividades_banco,
+        actividades_json=actividades_json,
+        abrir_tema_id=abrir_tema_id,
+    )
+
+
+# --------------------------- Temas ---------------------------
+@admin_bp.route('/niveles/<int:nivel_id>/temas/crear', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def crear_tema(nivel_id):
+    nivel = Nivel.query.get_or_404(nivel_id)
+    titulo = (request.form.get('titulo') or '').strip()
+    if not titulo:
+        flash('El título del tema es obligatorio.', 'error')
+        return redirect(url_for('admin.nivel_contenido', nivel_id=nivel.id))
+
+    tema = Tema(
+        nivel_id=nivel.id,
+        titulo=titulo[:160],
+        orden=_siguiente_orden_tema(nivel.id),
+    )
+    db.session.add(tema)
     db.session.commit()
-    return redirect(url_for('admin.gestionar_niveles', modulo_id=modulo_id or act.modulo_id, q=busqueda))
+    flash(f'Tema "{tema.titulo}" agregado.', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=nivel.id, abrir=tema.id))
+
+
+@admin_bp.route('/temas/<int:tema_id>/editar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def editar_tema(tema_id):
+    tema = Tema.query.get_or_404(tema_id)
+    titulo = (request.form.get('titulo') or '').strip()
+    if not titulo:
+        flash('El título del tema es obligatorio.', 'error')
+    else:
+        tema.titulo = titulo[:160]
+        db.session.commit()
+        flash(f'Tema "{tema.titulo}" actualizado.', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=tema.nivel_id, abrir=tema.id))
+
+
+@admin_bp.route('/temas/<int:tema_id>/eliminar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def eliminar_tema(tema_id):
+    tema = Tema.query.get_or_404(tema_id)
+    return _eliminar_tema_impl(tema)
+
+
+def _eliminar_tema_impl(tema: Tema):
+    nivel_id = tema.nivel_id
+    nivel = tema.nivel
+    modulo_id = nivel.modulo_id if nivel else None
+    numero = nivel.numero if nivel else None
+    titulo = tema.titulo
+    actividades_quitadas = set()
+    for item in list(tema.items):
+        if item.tipo == 'video':
+            _eliminar_video_modulo(item.video_url)
+        elif item.tipo == 'actividad' and item.actividad_id:
+            actividades_quitadas.add(item.actividad_id)
+    db.session.delete(tema)
+    db.session.flush()
+    _reordenar_temas_nivel(nivel_id)
+    _sincronizar_actividades_nivel(nivel_id)
+    if modulo_id is not None and numero is not None:
+        for actividad_id in actividades_quitadas:
+            _limpiar_actividad_legada_si_suelta(actividad_id, modulo_id, numero)
+    db.session.commit()
+    flash(f'Tema "{titulo}" eliminado.', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=nivel_id))
+
+
+@admin_bp.route('/temas/<int:tema_id>/mover', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def mover_tema(tema_id):
+    tema = Tema.query.get_or_404(tema_id)
+    direccion = (request.form.get('direccion') or '').strip()
+    temas = _reordenar_temas_nivel(tema.nivel_id)
+    idx = next((i for i, t in enumerate(temas) if t.id == tema.id), None)
+    if idx is not None:
+        if direccion == 'subir' and idx > 0:
+            temas[idx].orden, temas[idx - 1].orden = temas[idx - 1].orden, temas[idx].orden
+        elif direccion == 'bajar' and idx < len(temas) - 1:
+            temas[idx].orden, temas[idx + 1].orden = temas[idx + 1].orden, temas[idx].orden
+    db.session.commit()
+    flash('Orden de temas actualizado.', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=tema.nivel_id, abrir=tema.id))
+
+
+@admin_bp.route('/temas/reordenar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def reordenar_temas():
+    payload = request.get_json(silent=True) or {}
+    try:
+        nivel_id = int(payload.get('nivel_id'))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error='Nivel inválido.'), 400
+    nivel = Nivel.query.get(nivel_id)
+    if not nivel:
+        return jsonify(ok=False, error='Nivel no encontrado.'), 404
+    if not _reordenar_por_ids(Tema, payload.get('orden'), campo_padre='nivel_id', padre_id=nivel_id):
+        return jsonify(ok=False, error='No se pudo guardar el orden de los temas.'), 400
+    db.session.commit()
+    return jsonify(ok=True)
+
+
+# --------------------------- Ítems de la secuencia ---------------------------
+@admin_bp.route('/temas/<int:tema_id>/videos/agregar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def agregar_video_tema(tema_id):
+    tema = Tema.query.get_or_404(tema_id)
+    titulo = (request.form.get('titulo') or '').strip()
+    if not titulo:
+        flash('El título del video es obligatorio.', 'error')
+        return redirect(url_for('admin.nivel_contenido', nivel_id=tema.nivel_id, abrir=tema.id))
+    video_valor, error = _video_desde_formulario(requerido=True)
+    if error:
+        flash(error, 'error')
+        return redirect(url_for('admin.nivel_contenido', nivel_id=tema.nivel_id, abrir=tema.id))
+
+    db.session.add(TemaItem(
+        tema_id=tema.id,
+        tipo='video',
+        titulo=titulo[:160],
+        video_url=video_valor,
+        orden=_siguiente_orden_item(tema.id),
+    ))
+    db.session.commit()
+    flash(f'Video "{titulo[:160]}" agregado al tema "{tema.titulo}".', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=tema.nivel_id, abrir=tema.id))
+
+
+@admin_bp.route('/temas/items/<int:item_id>/editar-video', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def editar_video_item(item_id):
+    item = TemaItem.query.get_or_404(item_id)
+    if item.tipo != 'video':
+        flash('El elemento seleccionado no es un video.', 'error')
+        return redirect(url_for('admin.nivel_contenido', nivel_id=item.tema.nivel_id, abrir=item.tema_id))
+    tema = item.tema
+    titulo = (request.form.get('titulo') or '').strip()
+    if not titulo:
+        flash('El título del video es obligatorio.', 'error')
+        return redirect(url_for('admin.nivel_contenido', nivel_id=tema.nivel_id, abrir=tema.id))
+    error = _actualizar_video_item(item)
+    if error:
+        flash(error, 'error')
+    else:
+        item.titulo = titulo[:160]
+        db.session.commit()
+        flash('Video actualizado.', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=tema.nivel_id, abrir=tema.id))
+
+
+@admin_bp.route('/temas/<int:tema_id>/actividades/agregar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def agregar_actividad_tema(tema_id):
+    tema = Tema.query.get_or_404(tema_id)
+    nivel = tema.nivel
+    ids = request.form.getlist('actividad_ids', type=int)
+    if not ids:
+        flash('Selecciona al menos una actividad del banco.', 'error')
+        return redirect(url_for('admin.nivel_contenido', nivel_id=nivel.id, abrir=tema.id))
+
+    ya_en_modulo = {
+        item.actividad_id
+        for item in TemaItem.query.join(Tema, TemaItem.tema_id == Tema.id)
+        .join(Nivel, Tema.nivel_id == Nivel.id)
+        .filter(
+            TemaItem.tipo == 'actividad',
+            TemaItem.actividad_id.isnot(None),
+            Nivel.modulo_id == nivel.modulo_id,
+        )
+        .all()
+    }
+    agregadas = 0
+    omitidas = 0
+    for aid in ids:
+        if aid in ya_en_modulo:
+            omitidas += 1
+            continue
+        act = Actividad.query.filter_by(id=aid, modulo_id=nivel.modulo_id).first()
+        if not act:
+            omitidas += 1
+            continue
+        db.session.add(TemaItem(
+            tema_id=tema.id,
+            tipo='actividad',
+            titulo=act.titulo,
+            actividad_id=act.id,
+            orden=_siguiente_orden_item(tema.id),
+        ))
+        ya_en_modulo.add(aid)
+        agregadas += 1
+        db.session.flush()
+
+    _sincronizar_actividades_nivel(nivel.id)
+    db.session.commit()
+    if agregadas:
+        flash(f'{agregadas} actividad(es) agregada(s) a la secuencia del tema.', 'exito')
+    if omitidas:
+        flash(f'{omitidas} actividad(es) no se agregaron porque ya estaban en este nivel o no son válidas.', 'info')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=nivel.id, abrir=tema.id))
+
+
+@admin_bp.route('/temas/items/<int:item_id>/eliminar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def eliminar_item_tema(item_id):
+    item = TemaItem.query.get_or_404(item_id)
+    tema = item.tema
+    nivel = tema.nivel
+    tema_id = tema.id
+    nivel_id = tema.nivel_id
+    modulo_id = nivel.modulo_id if nivel else None
+    numero = nivel.numero if nivel else None
+    actividad_quitada = item.actividad_id if item.tipo == 'actividad' else None
+    if item.tipo == 'video':
+        _eliminar_video_modulo(item.video_url)
+    db.session.delete(item)
+    db.session.flush()
+    _reordenar_items_tema(tema_id)
+    _sincronizar_actividades_nivel(nivel_id)
+    if actividad_quitada and modulo_id is not None and numero is not None:
+        _limpiar_actividad_legada_si_suelta(actividad_quitada, modulo_id, numero)
+    db.session.commit()
+    flash('Elemento eliminado del tema.', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=nivel_id, abrir=tema_id))
+
+
+@admin_bp.route('/temas/items/<int:item_id>/mover', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def mover_item_tema(item_id):
+    item = TemaItem.query.get_or_404(item_id)
+    direccion = (request.form.get('direccion') or '').strip()
+    tema_id = item.tema_id
+    nivel_id = item.tema.nivel_id
+    items = _reordenar_items_tema(tema_id)
+    idx = next((i for i, it in enumerate(items) if it.id == item.id), None)
+    if idx is not None:
+        if direccion == 'subir' and idx > 0:
+            items[idx].orden, items[idx - 1].orden = items[idx - 1].orden, items[idx].orden
+        elif direccion == 'bajar' and idx < len(items) - 1:
+            items[idx].orden, items[idx + 1].orden = items[idx + 1].orden, items[idx].orden
+    _sincronizar_actividades_nivel(nivel_id)
+    db.session.commit()
+    flash('Orden de la secuencia actualizado.', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=nivel_id, abrir=tema_id))
+
+
+@admin_bp.route('/temas/items/reordenar', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def reordenar_items_tema():
+    payload = request.get_json(silent=True) or {}
+    try:
+        tema_id = int(payload.get('tema_id'))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error='Tema inválido.'), 400
+    tema = Tema.query.get(tema_id)
+    if not tema:
+        return jsonify(ok=False, error='Tema no encontrado.'), 404
+    if not _reordenar_por_ids(TemaItem, payload.get('orden'), campo_padre='tema_id', padre_id=tema_id):
+        return jsonify(ok=False, error='No se pudo guardar el orden de la secuencia.'), 400
+    _sincronizar_actividades_nivel(tema.nivel_id)
+    db.session.commit()
+    return jsonify(ok=True)
+
+
+# --------------------------- Actividad final ---------------------------
+@admin_bp.route('/niveles/<int:nivel_id>/actividad-final', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def asignar_actividad_final(nivel_id):
+    nivel = Nivel.query.get_or_404(nivel_id)
+    actividad_id = request.form.get('actividad_id', type=int)
+    if actividad_id:
+        actividad = Actividad.query.filter_by(id=actividad_id, modulo_id=nivel.modulo_id).first()
+        if not actividad:
+            flash('La actividad seleccionada no pertenece al módulo del nivel.', 'error')
+            return redirect(url_for('admin.nivel_contenido', nivel_id=nivel.id))
+        nivel.actividad_final_id = actividad.id
+        db.session.commit()
+        flash(f'Actividad Final asignada: "{actividad.titulo}".', 'exito')
+    else:
+        nivel.actividad_final_id = None
+        db.session.commit()
+        flash('Actividad Final eliminada.', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=nivel.id))
+
+
+@admin_bp.route('/niveles/<int:nivel_id>/puntaje', methods=['POST'])
+@login_admin_requerido
+@permiso_requerido('actividades')
+def guardar_puntaje_aprobacion(nivel_id):
+    nivel = Nivel.query.get_or_404(nivel_id)
+    try:
+        puntaje = int(request.form.get('puntaje_minimo_aprobacion', '80'))
+    except (TypeError, ValueError):
+        flash('El puntaje mínimo debe ser un número entero entre 0 y 100.', 'error')
+        return redirect(url_for('admin.nivel_contenido', nivel_id=nivel.id))
+    if puntaje < 0 or puntaje > 100:
+        flash('El puntaje mínimo debe estar entre 0 y 100.', 'error')
+        return redirect(url_for('admin.nivel_contenido', nivel_id=nivel.id))
+    nivel.puntaje_minimo_aprobacion = puntaje
+    db.session.commit()
+    flash(f'Puntaje mínimo de aprobación guardado: {puntaje}%.', 'exito')
+    return redirect(url_for('admin.nivel_contenido', nivel_id=nivel.id))

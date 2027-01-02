@@ -8,8 +8,10 @@
     <style>
         .ayuda-campo-error { color: #b42318; font-weight: 700; }
         .preview-imagen-contenedor[hidden] { display: none !important; }
-        .preview-imagen-contenedor { margin-top: 0.6rem; }
+        .preview-imagen-contenedor { margin-top: 0.6rem; position: relative; display: inline-block; }
         .preview-imagen { max-width: 220px; max-height: 160px; border-radius: 10px; border: 2px solid #e6d8a8; object-fit: cover; display: block; }
+        .btn-quitar-imagen { position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #FFFFFF; background: #B42318; color: #FFFFFF; font-size: 1rem; font-weight: 900; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
+        .btn-quitar-imagen:hover { background: #7A1A12; }
     </style>
 </head>
 <body>
@@ -192,8 +194,11 @@
                            accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp">
                     <small class="ayuda-campo">Déjala vacía para conservar la imagen actual. Tamaño máximo 15 MB.</small>
                     <p id="edit-error-imagen" class="ayuda-campo ayuda-campo-error" aria-live="polite" hidden></p>
+                    <input type="hidden" id="edit_eliminar_imagen" name="eliminar_imagen" value="0">
                     <div class="preview-imagen-contenedor" id="preview-imagen-actual" hidden>
                         <img id="edit_preview_imagen" class="preview-imagen" alt="Imagen actual del módulo">
+                        <button type="button" id="btn-quitar-imagen-actual" class="btn-quitar-imagen"
+                                aria-label="Quitar imagen del módulo" title="Quitar imagen">×</button>
                     </div>
                 </div>
                 <div class="botones-modal">
@@ -215,15 +220,26 @@
             else { input.setCustomValidity(''); }
         }
 
+        const inputEliminarImagen = document.getElementById('edit_eliminar_imagen');
+
         function configurarPreviewImagen(input, caja, img, nodoError) {
             if (!input) return;
             input.addEventListener('change', () => {
                 const archivo = input.files && input.files[0];
                 mostrarError(input, nodoError, '');
-                if (!archivo) { caja.hidden = true; img.removeAttribute('src'); return; }
+                if (!archivo) {
+                    caja.hidden = true;
+                    img.removeAttribute('src');
+                    return;
+                }
                 if (archivo.size > LIMITE_IMAGEN_BYTES) {
                     mostrarError(input, nodoError, 'La imagen supera el límite de 15 MB y no se puede agregar.');
-                    caja.hidden = true; img.removeAttribute('src'); return;
+                    caja.hidden = true;
+                    img.removeAttribute('src');
+                    return;
+                }
+                if (input === inputEditarImagen && inputEliminarImagen) {
+                    inputEliminarImagen.value = '0';
                 }
                 img.src = URL.createObjectURL(archivo);
                 caja.hidden = false;
@@ -243,6 +259,17 @@
         const errorEditarImagen = document.getElementById('edit-error-imagen');
         configurarPreviewImagen(inputEditarImagen, cajaImagenActual, vistaImagenActual, errorEditarImagen);
 
+        const btnQuitarImagen = document.getElementById('btn-quitar-imagen-actual');
+        if (btnQuitarImagen) {
+            btnQuitarImagen.addEventListener('click', () => {
+                mostrarError(inputEditarImagen, errorEditarImagen, '');
+                inputEditarImagen.value = '';
+                if (inputEliminarImagen) inputEliminarImagen.value = '1';
+                vistaImagenActual.removeAttribute('src');
+                cajaImagenActual.hidden = true;
+            });
+        }
+
         document.querySelectorAll('.btn-editar-modulo').forEach((btn) => {
             btn.addEventListener('click', () => {
                 form.action = `/admin/modulos/${btn.dataset.id}/editar`;
@@ -250,6 +277,7 @@
                 document.getElementById('edit_descripcion_modulo').value = btn.dataset.descripcion || '';
                 mostrarError(inputEditarImagen, errorEditarImagen, '');
                 inputEditarImagen.value = '';
+                if (inputEliminarImagen) inputEliminarImagen.value = '0';
                 const imagen = btn.dataset.imagen;
                 if (imagen) {
                     vistaImagenActual.src = "{{ url_for('static', filename='uploads/modulos/') }}" + imagen;

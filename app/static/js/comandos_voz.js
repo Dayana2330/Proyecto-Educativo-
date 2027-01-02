@@ -313,7 +313,8 @@ function procesarComandoVoz(comando, textoOriginal) {
   if (confirmacion && !confirmacion.hidden && !comando.includes("ayuda")) {
     const quiereEnviar =
       comando === "si" || comando === "aceptar" || comando === "confirmar" ||
-      comando === "enviar" || comando.includes("enviar resultado");
+      comando === "enviar" || comando.includes("enviar resultado") ||
+      comando === "continuar" || comando === "siguiente" || comando.includes("continuar");
     if (quiereEnviar) {
       const botonConfirmar = document.getElementById("btn-confirmar");
       if (botonConfirmar) botonConfirmar.click();
@@ -327,7 +328,7 @@ function procesarComandoVoz(comando, textoOriginal) {
       return;
     }
 
-    hablarEnActividad("Di si para enviar el resultado, o no para revisar las preguntas.");
+    hablarEnActividad("Di si para continuar o enviar, o no para revisar las preguntas.");
     return;
   }
 
@@ -360,7 +361,7 @@ function procesarComandoVoz(comando, textoOriginal) {
       return;
     }
 
-    if (comando === "siguiente" || comando.includes("siguiente pregunta") || comando.includes("ver resultado") || comando === "resultado") {
+    if (comando === "siguiente" || comando === "continuar" || comando.includes("continuar") || comando.includes("siguiente pregunta") || comando.includes("ver resultado") || comando === "resultado") {
       const botonSiguiente = document.getElementById("btn-siguiente");
       if (botonSiguiente && !botonSiguiente.hidden) {
         botonSiguiente.click();
@@ -374,13 +375,31 @@ function procesarComandoVoz(comando, textoOriginal) {
     if (comando === "volver" && volverPorVoz()) return;
   }
 
-  // Pantalla de resultado: repetir actividad o volver.
+  // Pantalla de resultado: continuar al siguiente paso, reintentar o volver.
   if (document.querySelector(".tarjeta-resultado")) {
-    if (comando.includes("intentar otra vez") || comando.includes("intentarlo otra vez") || comando.includes("otra vez")) {
-      const enlace = document.querySelector(".btn-panel-principal") ||
-        Array.from(document.querySelectorAll(".btn-panel")).find((a) => normalizarComando(a.textContent || "").startsWith("intentar"));
+    const pideReintentar = comando.includes("reintentar") ||
+      comando.includes("intentar otra vez") ||
+      comando.includes("intentarlo otra vez") ||
+      comando.includes("otra vez") ||
+      comando.includes("repetir actividad");
+    if (pideReintentar) {
+      const enlace = Array.from(document.querySelectorAll("a.btn-panel, a.btn-continuar, a.btn-accion"))
+        .find((a) => /reintentar|intentar otra vez/i.test((a.textContent || "").trim()));
       if (enlace) {
         hablar("Intentando otra vez.");
+        setTimeout(() => { window.location.href = enlace.href; }, 700);
+        return;
+      }
+    }
+    const pideContinuar = comando === "continuar" ||
+      comando === "siguiente" ||
+      comando.includes("continuar") ||
+      comando.includes("siguiente nivel") ||
+      comando.includes("ir al siguiente nivel");
+    if (pideContinuar) {
+      const enlace = document.querySelector("a.btn-continuar, a.btn-panel-principal");
+      if (enlace) {
+        hablar("Continuando.");
         setTimeout(() => { window.location.href = enlace.href; }, 700);
         return;
       }
@@ -409,14 +428,14 @@ function procesarComandoVoz(comando, textoOriginal) {
   if (comando.includes("ayuda")) {
     if (obtenerCampoNombre()) {
       hablar("Puedes decir: mi nombre es y tu nombre, o decir tu codigo de cuatro numeros, por ejemplo codigo 1 2 3 4. Para enviar, activa el microfono con Control y di ingresar. Tambien puedes decir describir pantalla, repetir, subir o bajar volumen o velocidad, letra grande o pequena, o inicio.");
-    } else if (document.getElementById("video-leccion")) {
-      hablar("Puedes decir: reproducir video, pausar, repetir video, o empezar actividades. Tambien puedes decir describir pantalla, volver a modulos, o cerrar sesion.");
+    } else if (document.getElementById("video-leccion") || document.getElementById("btn-continuar")) {
+      hablar("Puedes decir: reproducir video, pausar, repetir video, o continuar para avanzar al siguiente paso. Tambien puedes decir describir pantalla, volver a modulos, o cerrar sesion.");
     } else if (document.querySelector(".tarjeta-nivel")) {
-      hablar("Puedes decir nivel 1, nivel uno, o el nombre del nivel para abrir su video. Tambien puedes decir describir pantalla, volver a mis modulos, o cerrar sesion.");
+      hablar("Puedes decir nivel 1, nivel uno, o el nombre del nivel para abrir directamente el primer paso de su ruta. Tambien puedes decir describir pantalla, volver a mis modulos, o cerrar sesion.");
     } else if (document.getElementById("contenedor-opciones")) {
-      hablarEnActividad("Puedes decir escuchar pregunta, escuchar pista, el nombre de una opcion o progreso. Para terminar di ver resultado; luego di si, enviar resultado, o no, revisar. Tambien puedes decir volver y describir pantalla.");
+      hablarEnActividad("Puedes decir escuchar pregunta, escuchar pista, el nombre de una opcion, siguiente o progreso. Para continuar di siguiente; luego di si para continuar o enviar, o no, revisar. Tambien puedes decir volver y describir pantalla.");
     } else if (document.querySelector(".tarjeta-resultado")) {
-      hablar("Puedes decir intentar otra vez, ver niveles para mirar tus estrellas y medallas, o volver a mis modulos. Tambien puedes decir describir pantalla.");
+      hablar("Puedes decir continuar, reintentar actividad, reintentar actividad final, ir al siguiente nivel, ver niveles, o volver a mis modulos. Tambien puedes decir describir pantalla.");
     } else if (window.location.pathname.startsWith("/estudiante")) {
       const nombresModulos = Array.from(document.querySelectorAll(".tarjeta-rol .etiqueta-rol"))
         .map((el) => normalizarComando(el.textContent || "").trim())
@@ -460,14 +479,25 @@ function procesarComandoVoz(comando, textoOriginal) {
     return;
   }
 
-  // Leccion del modulo: iniciar actividades por voz.
-  if (comando.includes("empezar actividades") || comando.includes("iniciar actividades") || comando.includes("comenzar actividades") || comando.includes("seguir a las actividades") || comando.includes("ir a las actividades") || comando.includes("ir a actividades") || comando === "empezar" || comando === "iniciar" || comando === "comenzar") {
-    const link = Array.from(document.querySelectorAll("a.btn-actividad")).find((a) => /empezar actividades/i.test((a.textContent || "").trim()));
-    if (link) {
-      hablar("Empezando actividades.");
-      setTimeout(() => { window.location.href = link.href; }, 700);
-      return;
-    }
+  // Leccion del modulo: continuar al siguiente paso exacto de la ruta.
+  const botonContinuar = document.getElementById("btn-continuar") || document.querySelector("a.btn-continuar");
+  const pideContinuarEnRuta = comando === "continuar" ||
+    comando === "siguiente" ||
+    comando.includes("continuar") ||
+    comando.includes("empezar actividades") ||
+    comando.includes("iniciar actividades") ||
+    comando.includes("comenzar actividades") ||
+    comando.includes("seguir a las actividades") ||
+    comando.includes("ir a las actividades") ||
+    comando.includes("ir a actividades") ||
+    comando.includes("siguiente paso") ||
+    comando === "empezar" ||
+    comando === "iniciar" ||
+    comando === "comenzar";
+  if (botonContinuar && pideContinuarEnRuta) {
+    hablar("Continuando con el siguiente paso.");
+    setTimeout(() => { window.location.href = botonContinuar.href; }, 700);
+    return;
   }
 
   if (comando.includes("ver video") || comando.includes("ver leccion") || comando.includes("repetir leccion") || comando.includes("volver al video") || comando.includes("volver a la leccion")) {
